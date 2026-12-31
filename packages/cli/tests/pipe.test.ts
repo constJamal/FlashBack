@@ -16,7 +16,7 @@ describe.skipIf(process.platform !== 'win32')('restricted Windows pipe', () => {
     const result = await Promise.race([server.close().then(() => 'closed'), new Promise(resolve => setTimeout(() => resolve('hung'), 1000))])
     expect(result).toBe('closed')
     expect(unavailable).toBe(true)
-  })
+  }, 90000)
   it('round trips only authorized valid events, waits for handler and deduplicates', async () => {
     let processed = 0
     const server = await startPipeServer({ projectId: 'test-project', root: process.cwd(), scriptPath, onEvent: async () => { await new Promise(resolve => setTimeout(resolve, 40)); processed++ } })
@@ -38,7 +38,7 @@ describe.skipIf(process.platform !== 'win32')('restricted Windows pipe', () => {
       expect((await sendEvent(server.pipe, server.token, event)).status).toBe('duplicate')
     } finally { await server.close() }
     await expect(sendEvent(server.pipe, server.token, event, 150)).rejects.toThrow('unavailable')
-  })
+  }, 90000)
   it('bounds a stalled client and accepts a subsequent request', async () => {
     const server = await startPipeServer({ projectId: 'test-project', root: process.cwd(), scriptPath, onEvent: async () => {} })
     try {
@@ -50,5 +50,5 @@ describe.skipIf(process.platform !== 'win32')('restricted Windows pipe', () => {
       })
       expect((await sendEvent(server.pipe, server.token, event)).status).toBe('received')
     } finally { await server.close() }
-  })
+  }, 90000)
 })

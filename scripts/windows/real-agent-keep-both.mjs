@@ -7,7 +7,7 @@ import { execFile, spawn } from 'node:child_process'
 import { promisify } from 'node:util'
 import assert from 'node:assert/strict'
 
-// Explicit opt-in: this invokes the signed-in agent and uses its included
+// Explicit opt-in: this invokes signed-in Claude Code and uses its included
 // allowance. It never runs in CI. No API key or model fixture is supplied.
 if (process.platform !== 'win32' || process.env.GITHUB_ACTIONS ||
     !process.argv.includes('--run-signed-in')) {
@@ -15,13 +15,14 @@ if (process.platform !== 'win32' || process.env.GITHUB_ACTIONS ||
 }
 const execute = promisify(execFile)
 const env = Object.fromEntries(Object.entries(process.env).filter(([key, value]) =>
-  value !== undefined && !/^(OPENAI_|ANTHROPIC_|AZURE_OPENAI_|ELECTRON_RUN_AS_NODE)/i.test(key) &&
+  value !== undefined && !/^(OPENAI_|ANTHROPIC_|AZURE_OPENAI_|CLAUDE_|ELECTRON_RUN_AS_NODE)/i.test(key) &&
   (!/^CODEX_/i.test(key) || key.toUpperCase() === 'CODEX_HOME') &&
   !/(?:_TOKEN|_SECRET|_PASSWORD|_API_KEY)$/i.test(key)))
-const location = await execute('where.exe', ['codex'])
-const codex = location.stdout.split(/\r?\n/)[0]
-const auth = await execute(codex, ['login', 'status'], { env, timeout: 15000 })
-assert(/logged in using chatgpt/i.test(auth.stdout + auth.stderr), 'ChatGPT sign-in is required.')
+const location = await execute('where.exe', ['claude'])
+const claude = location.stdout.split(/\r?\n/)[0]
+const auth = await execute(claude, ['auth', 'status'], { env, timeout: 15000 })
+const authStatus = JSON.parse(auth.stdout)
+assert(authStatus.loggedIn && authStatus.authMethod === 'claude.ai', 'Claude.ai sign-in is required.')
 const root = await mkdtemp(join(tmpdir(), 'flashback-live-'))
 // Codex's Windows sandbox may reject workspace writes under the system
 // temporary directory. Create a new disposable workspace under Documents.
@@ -47,7 +48,7 @@ async function openApp() {
     // Approve only the known local command and the reviewed fix in this disposable test.
     dialog.showMessageBox = async (...args) => {
       const options = args.at(-1)
-      if (options.title === 'Connect Codex?' && options.detail.includes(folder)) return { response: 1, checkboxChecked: false }
+      if (options.title === 'Connect Claude Code?' && options.detail.includes(folder)) return { response: 1, checkboxChecked: false }
       if (options.title === 'Run local test command?' || options.title === 'Confirm Keep Both') return { response: 1, checkboxChecked: false }
       return { response: 0, checkboxChecked: false }
     }
@@ -73,30 +74,29 @@ async function protect(page, name, button, success) {
 async function runAgent() {
   // Only Flashback-generated hooks exist in the fresh project. Review their
   // structure before authorizing these sources for this one invocation.
-  const hooks = JSON.parse(await readFile(join(project, '.codex', 'hooks.json'), 'utf8'))
+  const hooks = JSON.parse(await readFile(join(project, '.claude', 'settings.local.json'), 'utf8'))
   const groups = Object.values(hooks.hooks).flat()
   const hook = join(profile, 'profile', 'agent-hook-v2.ps1')
   const expectedPrefix = "& '" + hook.replaceAll("'", "''") + "' -Mode Forward -Binding '"
   const vaultPrefix = join(profile, 'Flashback', 'vault') + '\\'
-  const shell = join(process.env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')
+  const shell = join(process.env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe').replaceAll('\\', '/')
   assert.equal(await readFile(hook, 'utf8'), await readFile('packages/cli/src/agent-hook.ps1', 'utf8'))
   assert(groups.length === 6 && groups.every(g => {
     if (g.hooks.length !== 1 || g.hooks[0].type !== 'command') return false
     const command = g.hooks[0].command
     const prefix = (shell.includes(' ') ? '"' + shell + '"' : shell) + ' -NoLogo -NoProfile -NonInteractive -EncodedCommand '
-    if (!command.startsWith(prefix) || g.hooks[0].commandWindows !== command) return false
+    if (!command.startsWith(prefix)) return false
     const decoded = Buffer.from(command.slice(prefix.length), 'base64').toString('utf16le')
     return decoded.startsWith(expectedPrefix + vaultPrefix) &&
       /^[a-f0-9]{64}\\agent-binding\.dpapi'$/.test(decoded.slice((expectedPrefix + vaultPrefix).length))
   }))
-  const trust = 'projects.' + JSON.stringify(project) + '.trust_level="trusted"'
-  const args = ['--no-daemon', '--ask-for-approval', 'never', '--sandbox', 'workspace-write',
-    '-c', trust, '--cd', project, 'exec', '--ignore-user-config',
-    '--dangerously-bypass-hook-trust', '--skip-git-repo-check', '--json',
-    "Use apply_patch with relative path server.cjs. Replace the exact line \"const oldResult = 'Welcome';\" with \"const oldResult = 'Goodbye';\" and the exact line \"const feature = 'Old feature';\" with \"const feature = 'New feature';\". Edit only that file. Do not run commands or the server."]
+  const args = ['--print', '--setting-sources', 'local', '--no-session-persistence',
+    '--permission-mode', 'dontAsk', '--tools', 'Read,Edit', '--allowedTools', 'Read,Edit',
+    '--output-format', 'json',
+    "Read server.cjs, then use Edit to replace 'Welcome' assigned to oldResult with 'Goodbye' and 'Old feature' assigned to feature with 'New feature'. Edit only that file."]
   await new Promise((resolveDone, reject) => {
     let output = ''
-    const child = spawn(codex, args, { env, cwd: project, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })
+    const child = spawn(claude, args, { env, cwd: project, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })
     for (const stream of [child.stdout, child.stderr]) stream.on('data', chunk => {
       if (output.length < 256000) output += chunk.toString()
     })
@@ -134,8 +134,8 @@ async function runAgent() {
 try {
   await mkdir(profile); await writeFile(file, source)
   let page = await openApp()
-  await page.getByRole('button', { name: 'Connect', exact: true }).click()
-  await expect(page.getByText('Codex · waiting')).toBeVisible({ timeout: 40000 })
+  await page.getByRole('button', { name: 'Connect Claude Code', exact: true }).click()
+  await expect(page.getByText('Claude Code · waiting')).toBeVisible({ timeout: 40000 })
   await page.getByRole('button', { name: 'Keep this working' }).click()
   await protect(page, 'Login', 'Log in', 'Welcome')
   await runAgent()
@@ -161,8 +161,8 @@ try {
   await expect(page.getByRole('heading', { name: 'Login' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'New feature' })).toBeVisible()
   assert.equal(await readFile(file, 'utf8'), broken)
-  console.log(JSON.stringify({ agent: 'signed-in Codex', realEdit: true, attributed: true,
-    keepBoth: true, checks: 2, undo: true, restart: true, hookTrust: 'reviewed generated hooks for one invocation' }))
+  console.log(JSON.stringify({ agent: 'signed-in Claude Code', realEdit: true, attributed: true,
+    keepBoth: true, checks: 2, undo: true, restart: true, hookTrust: 'reviewed generated project hooks' }))
 } finally {
   await app?.close().catch(() => {})
   await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })

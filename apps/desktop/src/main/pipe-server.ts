@@ -5,6 +5,10 @@ import { createReceiver } from '../../../../packages/adapters/src/receiver'
 import { MAX_FRAME, type HookEvent } from '../../../../packages/adapters/src/contracts'
 import { minimalEnvironment, windowsPowerShell } from '../../../../packages/cli/src/environment'
 
+// Cold Windows Server runners can take about 30 seconds to compile the
+// broker's C# code. Keep the startup bounded while allowing that first run.
+export const BROKER_STARTUP_TIMEOUT_MS = 60000
+
 export async function startPipeServer(options: { projectId: string; root: string; scriptPath: string; source?: 'codex' | 'claude'; attachSessionId?: string; token?: string; onUnavailable?: () => void; onEvent: (event: HookEvent) => Promise<void | boolean>; onControl?: (event: unknown) => Promise<object> }) {
   if (process.platform !== 'win32') throw new Error('Windows required')
   const name = `flashback-${randomBytes(18).toString('hex')}`
@@ -30,7 +34,7 @@ export async function startPipeServer(options: { projectId: string; root: string
     })
   }
   await new Promise<void>((resolve, reject) => {
-    const timer = setTimeout(() => { void close(); reject(new Error('Local helper unavailable')) }, 15000)
+    const timer = setTimeout(() => { void close().catch(() => {}); reject(new Error('Local helper unavailable')) }, BROKER_STARTUP_TIMEOUT_MS)
     const failed = () => { clearTimeout(timer); reject(new Error('Local helper unavailable')) }
     child.once('error', failed)
     child.once('exit', failed)

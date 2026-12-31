@@ -21,12 +21,12 @@ unavailable dialog check remains unverified.
 
 ## Signed-in agent test
 
-The live Keep Both test runs on a Windows PC with the tested Codex version
-installed and signed in through ChatGPT. It creates a disposable local web
-app, reviews the generated Flashback hooks, and uses Codex's one-invocation
-hook-trust override for those generated hooks. It exercises real edits,
-two protected checks, the fix, undo and restart. It does not verify the
-interactive hook-trust dialog. It does not run in CI or use an API key.
+The live Keep Both test runs on a Windows PC with the tested Claude Code
+version installed and signed in through Claude.ai. It creates a disposable
+local web app and reviews the generated Flashback hooks before running
+Claude Code with local project settings and Read and Edit tools. It exercises
+real edits, two protected checks, the fix, undo and restart. It does not
+verify the interactive hook-trust dialog. It does not run in CI or use an API key.
 Running it consumes the signed-in account's available usage allowance.
 
 After building, explicitly opt in with
