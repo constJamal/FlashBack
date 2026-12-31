@@ -13,7 +13,7 @@ async function rejectLinks(root: string): Promise<void> {
 }
 
 /** Invoked only by the installed uninstaller, while holding the app instance lock. */
-export async function uninstallMaintenance(profile: string, vault: string, helper: string, broker: string, hookSource: string) {
+export async function uninstallMaintenance(profile: string, vault: string, helper: string, broker: string, hookSource: string, keepHistory = false) {
   try {
     const projects = await listSavedProjects(profile)
     const plans: Array<{ agent: AgentConnection; project: string; store: string; plan: Awaited<ReturnType<AgentConnection['plan']>> }> = []
@@ -24,7 +24,7 @@ export async function uninstallMaintenance(profile: string, vault: string, helpe
       const agent = new AgentConnection({ profile, helper, broker, hookSource, source })
       plans.push({ agent, ...target, plan: await agent.plan(target.project, target.store, true) })
     }
-    const choice = await dialog.showMessageBox({ type: 'warning', title: 'Uninstall Flashback',
+    const choice = keepHistory ? { response: 0 } : await dialog.showMessageBox({ type: 'warning', title: 'Uninstall Flashback',
       message: 'Remove Flashback hooks and choose what happens to history?',
       detail: 'Only Flashback’s recorded hooks will be removed. History is kept by default.\n' + plans.map(p => p.project).join('\n'),
       buttons: ['Keep history and uninstall', 'Cancel', 'Delete history…'], defaultId: 0, cancelId: 1, noLink: true })

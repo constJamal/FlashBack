@@ -94,10 +94,10 @@ else app.on('second-instance', () => {
   if (window) { if (window.isMinimized()) window.restore(); window.show(); window.focus() }
 })
 
-if (singleInstance) app.whenReady().then(() => {
+if (singleInstance) app.whenReady().then(async () => {
   if (process.argv.includes('--maintenance-ready')) { app.exit(0); return }
   if (process.argv.includes('--maintenance-uninstall')) {
-    void uninstallMaintenance(paths.profile, paths.vault, join(here, 'hook-helper.js'), brokerPath, agentHookSource)
+    void uninstallMaintenance(paths.profile, paths.vault, join(here, 'hook-helper.js'), brokerPath, agentHookSource, process.argv.includes('--keep-history'))
       .then(ok => app.exit(ok ? 0 : 2), () => app.exit(2))
     return
   }
@@ -552,6 +552,12 @@ if (singleInstance) app.whenReady().then(() => {
     if (!diagnosticRun) diagnosticRun = runDiagnostics(join(here, 'diagnostics-worker.js')).finally(() => { diagnosticRun = undefined })
     return diagnosticRun
   })
+  const openIndex = process.argv.indexOf('--open-project')
+  if (openIndex >= 0) {
+    const path = process.argv[openIndex + 1]
+    if (!path || !isAbsolute(path) || path.length > 32767) { app.exit(2); return }
+    await activateProject({ path, name: basename(path) })
+  }
   createWindow()
   const controlWindow = BrowserWindow.getAllWindows()[0]
   const control = !app.isPackaged && process.env.FLASHBACK_TEST_ROOT && !process.env.FLASHBACK_TEST_CONTROL

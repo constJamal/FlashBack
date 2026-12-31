@@ -123,7 +123,8 @@ public static class Launcher {
             }
             return 0;
 #elif SETUP
-            if (MessageBox.Show("Install Flashback for this Windows user?", "Flashback Setup", MessageBoxButtons.OKCancel) != DialogResult.OK) return 2;
+            bool unattended = args.Length == 1 && args[0] == "--install";
+            if (!unattended && MessageBox.Show("Install Flashback for this Windows user?", "Flashback Setup", MessageBoxButtons.OKCancel) != DialogResult.OK) return 2;
             string stage = Install + ".pending-" + Guid.NewGuid().ToString("N"), backup = Install + ".backup-" + Guid.NewGuid().ToString("N");
             Directory.CreateDirectory(stage); File.WriteAllText(Path.Combine(stage, Marker), "1");
             try {
@@ -143,15 +144,17 @@ public static class Launcher {
                 MakeShortcut(); RegistryEntry(false);
                 if (Directory.Exists(backup)) RemoveOwn(backup, Marker);
             } finally { if (Directory.Exists(stage)) { File.WriteAllText(Path.Combine(stage, Marker), "1"); RemoveOwn(stage, Marker); } }
-            MessageBox.Show("Flashback is installed. Open it from the Start menu.", "Flashback Setup"); return 0;
+            if (!unattended) MessageBox.Show("Flashback is installed. Open it from the Start menu.", "Flashback Setup");
+            return 0;
 #elif UNINSTALL
-            if (args.Length == 0) {
-                if (MessageBox.Show("Uninstall Flashback?", "Flashback", MessageBoxButtons.OKCancel) != DialogResult.OK) return 2;
+            if (args.Length == 0 || (args.Length == 1 && args[0] == "--keep-history")) {
+                bool keep = args.Length == 1;
+                if (!keep && MessageBox.Show("Uninstall Flashback?", "Flashback", MessageBoxButtons.OKCancel) != DialogResult.OK) return 2;
                 string worker = Path.Combine(Path.GetTempPath(), "Flashback-uninstall-" + Guid.NewGuid().ToString("N") + ".exe");
-                File.Copy(Self, worker); using (var p = Start(worker, new string[] { "--worker" }, false)) { p.WaitForExit(); return p.ExitCode; }
+                File.Copy(Self, worker); using (var p = Start(worker, new string[] { keep ? "--worker-keep" : "--worker" }, false)) { p.WaitForExit(); return p.ExitCode; }
             }
-            if (args.Length != 1 || args[0] != "--worker" || !File.Exists(Path.Combine(Install, Marker))) return 2;
-            using (var p = Start(Path.Combine(Install, "Flashback.exe"), new string[] { "--maintenance-uninstall" }, false)) {
+            if (args.Length != 1 || (args[0] != "--worker" && args[0] != "--worker-keep") || !File.Exists(Path.Combine(Install, Marker))) return 2;
+            using (var p = Start(Path.Combine(Install, "Flashback.exe"), new string[] { "--maintenance-uninstall", args[0] == "--worker-keep" ? "--keep-history" : "--interactive" }, false)) {
                 p.WaitForExit(); if (p.ExitCode != 0) return p.ExitCode;
             }
             string cache = Path.Combine(Local, "Flashback", "portable-cache", Hash(Path.Combine(Install, "Flashback.exe")), Payload.Hash);
