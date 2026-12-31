@@ -1,6 +1,6 @@
 import { openHistory } from './navigation'
 import { test, expect, _electron as electron } from '@playwright/test'
-import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, mkdir, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createHash } from 'node:crypto'
@@ -10,7 +10,7 @@ import { promisify } from 'node:util'
 const execute = promisify(execFile)
 for (const mode of ['patch', 'shell'] as const) test(`connects a disposable project, saves ${mode} through the real pipe, reopens and rewinds`, async () => {
   test.setTimeout(120000)
-  const root = await mkdtemp(join(tmpdir(), 'fb-desktop-agent-')), project = join(root, 'project'), runtime = join(root, 'runtime')
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'fb-desktop-agent-'))), project = join(root, 'project'), runtime = join(root, 'runtime')
   await mkdir(project); await mkdir(runtime); await writeFile(join(project, 'a.txt'), 'before')
   const env = Object.fromEntries(Object.entries({ ...process.env, FLASHBACK_TEST_ROOT: runtime }).filter((e): e is [string, string] => e[0] !== 'ELECTRON_RUN_AS_NODE' && e[1] !== undefined))
   let app = await electron.launch({ args: ['.'], env })

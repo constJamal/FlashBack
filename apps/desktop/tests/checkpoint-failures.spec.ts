@@ -1,12 +1,12 @@
 import { openHistory } from './navigation'
 import { test, expect, _electron as electron, type ElectronApplication, type Page } from '@playwright/test'
 import { spawn } from 'node:child_process'
-import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, mkdir, readFile, readdir, realpath, rm, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 
 async function fixture() {
-  const root = await mkdtemp(join(tmpdir(), 'flashback-desktop-failure-'))
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'flashback-desktop-failure-')))
   const project = join(root, 'project'), runtime = join(root, 'runtime')
   await mkdir(project); await mkdir(runtime); await writeFile(join(project, 'file.txt'), 'FIRST_TEST_CONTENT')
   const env = Object.fromEntries(Object.entries({ ...process.env, FLASHBACK_TEST_ROOT: runtime }).filter((entry): entry is [string, string] => entry[0] !== 'ELECTRON_RUN_AS_NODE' && entry[1] !== undefined))

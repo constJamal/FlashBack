@@ -30,6 +30,12 @@ verify the interactive hook-trust dialog. It does not run in CI or use an API ke
 The script refuses a managed or other API key. If it refuses, use Claude
 Code's `/login` flow to select a Claude subscription account, then check
 `claude auth status` before retrying. No credits are purchased by the test.
+
+An alternative is `--run-signed-in --codex` with a ChatGPT sign-in.
+That mode uses the workspace-write sandbox, reviews the generated hooks,
+and authorizes them for the one invocation. It leaves the interactive
+hook-trust flow unverified. Use `--connect-only` to check the connection
+without requesting a model turn.
 Running it consumes the signed-in account's available usage allowance.
 
 After building, explicitly opt in with
