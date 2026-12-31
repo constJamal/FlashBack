@@ -1,0 +1,57 @@
+import { openHistory } from './navigation'
+import { test, expect, _electron as electron } from '@playwright/test'
+import { mkdtemp, mkdir, readFile, writeFile, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+test('graph selection previews and confirms through the existing restore engine', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'fb-graph-restore-')), project = join(root, 'project'), profile = join(root, 'profile')
+  await mkdir(project); await mkdir(profile)
+  const file = join(project, 'sample.txt'); await writeFile(file, 'A')
+  const env = Object.fromEntries(Object.entries({ ...process.env, FLASHBACK_TEST_ROOT: profile })
+    .filter((e): e is [string, string] => e[0] !== 'ELECTRON_RUN_AS_NODE' && e[1] !== undefined))
+  const app = await electron.launch({ args: ['.'], env })
+  try {
+    const page = await app.firstWindow()
+    await app.evaluate(({ dialog }, path) => {
+      dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [path] })
+      dialog.showMessageBox = async () => ({ response: 1, checkboxChecked: false })
+    }, project)
+    await page.getByRole('button', { name: 'Choose project folder' }).click()
+    await openHistory(page)
+    await page.getByRole('button', { name: 'Create checkpoint' }).click()
+    await expect(page.getByRole('region', { name: 'Interactive 2D timeline' }).getByRole('button', { name: /Checkpoint 1,/ })).toBeVisible()
+    await writeFile(file, 'B')
+    await page.getByRole('button', { name: 'Create checkpoint' }).click()
+    await expect(page.getByRole('region', { name: 'Interactive 2D timeline' }).getByRole('button', { name: /Checkpoint 2,/ })).toBeVisible()
+    await page.getByRole('button', { name: '3D graph' }).click()
+    const selector = page.getByLabel('3D checkpoint', { exact: true })
+    await selector.selectOption({ index: 1 })
+    await page.getByRole('button', { name: 'Restore', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'Restore preview' })).toBeVisible()
+    await page.getByRole('button', { name: 'Cancel preview' }).click()
+    expect(await readFile(file, 'utf8')).toBe('B')
+    await page.getByRole('button', { name: 'Restore', exact: true }).click()
+    await page.getByRole('button', { name: 'Confirm restore' }).click()
+    await expect(page.getByText('Operation completed.', { exact: true })).toBeVisible()
+    await expect.poll(() => readFile(file, 'utf8')).toBe('A')
+    await page.getByRole('button', { name: 'Preview undo restore' }).click()
+    await page.getByRole('button', { name: 'Confirm undo' }).click()
+    await expect.poll(() => readFile(file, 'utf8')).toBe('B')
+    await page.getByRole('button', { name: '2D graph' }).click()
+    await page.getByRole('region', { name: 'Interactive 2D timeline' }).getByRole('button', { name: /Checkpoint 1,/ }).click()
+    await page.getByRole('button', { name: 'Restore', exact: true }).click()
+    await page.getByRole('button', { name: 'Confirm restore' }).click()
+    await expect(page.getByText('Operation completed.', { exact: true })).toBeVisible()
+    expect(await readFile(file, 'utf8')).toBe('A')
+    await page.getByRole('button', { name: 'Preview undo restore' }).click()
+    await page.getByRole('button', { name: 'Confirm undo' }).click()
+    await expect.poll(() => readFile(file, 'utf8')).toBe('B')
+    await page.getByRole('button', { name: 'Preview redo restore' }).click()
+    await page.getByRole('button', { name: 'Confirm redo' }).click()
+    await expect.poll(() => readFile(file, 'utf8')).toBe('A')
+    await writeFile(file, 'C')
+    await page.getByRole('button', { name: 'Create checkpoint' }).click()
+    await expect.poll(async () => (await page.evaluate(() => window.flashback.timeline())).branches.length).toBeGreaterThan(1)
+  } finally { await app.close(); await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }) }
+})

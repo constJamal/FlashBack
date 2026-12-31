@@ -1,0 +1,40 @@
+{
+  "name": "flashback",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Local project history and recovery for Windows",
+  "main": "out/main/index.js",
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:desktop": "npm run build && playwright test",
+    "check": "npm run typecheck && npm test && npm run test:desktop",
+    "flashback": "tsx packages/cli/src/flashback.ts",
+    "package:win": "npm run build && powershell.exe -NoLogo -NoProfile -NonInteractive -File packaging/build.ps1",
+    "verify:win": "powershell.exe -NoLogo -NoProfile -NonInteractive -File packaging/verify.ps1"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "@tailwindcss/vite": "4.3.5",
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.4.0",
+    "electron": "45.8.2",
+    "electron-vite": "6.0.0",
+    "node": "22.24.0",
+    "tailwindcss": "4.3.5",
+    "tsx": "4.23.16",
+    "typescript": "7.1.2",
+    "vite": "8.4.6",
+    "vitest": "5.1.2"
+  },
+  "dependencies": {
+    "lucide-react": "1.96.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  }
+}
