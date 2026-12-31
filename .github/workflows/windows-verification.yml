@@ -30,7 +30,11 @@ jobs:
       - name: Install dependencies
         run: npm ci --no-audit --no-fund
       - name: Windows pipe broker preflight
-        run: node scripts/windows/broker-preflight.mjs
+        run: |
+          npm run build
+          if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
+          node scripts/windows/broker-preflight.mjs
+          if ($LASTEXITCODE -ne 0) { throw 'Broker preflight failed' }
       - name: Three consecutive full checks
         run: |
           $ErrorActionPreference = 'Stop'

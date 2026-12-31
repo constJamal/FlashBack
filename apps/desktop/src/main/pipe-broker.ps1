@@ -1,5 +1,10 @@
 param([string]$PipeName, [int]$ParentId, [int]$ResponseSeconds = 23)
 $ErrorActionPreference = 'Stop'
+$assembly = Join-Path $PSScriptRoot 'flashback-pipe.dll'
+if (Test-Path -LiteralPath $assembly -PathType Leaf) {
+    Add-Type -Path $assembly
+} else {
+if ($MyInvocation.MyCommand.Name -ne 'pipe-broker.ps1') { exit 1 }
 Add-Type -TypeDefinition @'
 using System;
 using System.IO;
@@ -75,4 +80,5 @@ public static class FlashbackPipeBroker {
     }
 }
 '@
+}
 try { [FlashbackPipeBroker]::Run($PipeName, $ParentId, $ResponseSeconds).GetAwaiter().GetResult() } catch { exit 1 }

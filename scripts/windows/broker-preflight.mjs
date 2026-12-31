@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process'
 import { join, resolve } from 'node:path'
+import { readdir } from 'node:fs/promises'
 import { randomBytes } from 'node:crypto'
 
 if (process.platform !== 'win32') throw new Error('Windows is required.')
@@ -7,8 +8,11 @@ const allowed = new Set(['PATH', 'PATHEXT', 'SYSTEMROOT', 'WINDIR', 'COMSPEC', '
   'USERPROFILE', 'LOCALAPPDATA', 'APPDATA', 'PROGRAMFILES', 'PROGRAMFILES(X86)'])
 const env = Object.fromEntries(Object.entries(process.env).filter(([k, v]) => v !== undefined && allowed.has(k.toUpperCase())))
 const shell = join(process.env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')
+const chunks = resolve('out/main/chunks')
+const broker = (await readdir(chunks)).find(name => /^pipe-broker-.+\.ps1$/.test(name))
+if (!broker) throw new Error('Build the Windows broker before preflight.')
 const child = spawn(shell, ['-NoLogo', '-NoProfile', '-NonInteractive', '-File',
-  resolve('apps/desktop/src/main/pipe-broker.ps1'), 'flashback-probe-' + randomBytes(12).toString('hex'), String(process.pid)],
+  join(chunks, broker), 'flashback-probe-' + randomBytes(12).toString('hex'), String(process.pid)],
   { env, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] })
 let stdout = '', stderr = '', ready = false
 const start = Date.now()

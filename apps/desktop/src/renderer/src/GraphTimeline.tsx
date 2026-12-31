@@ -48,6 +48,7 @@ export function GraphTimeline({ history, selected, select, visible }: {
           return <g key={n.entry.id} role="button" tabIndex={0} aria-label={label} aria-pressed={selected === n.entry.id}
             onClick={() => select(n.entry.id)} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(n.entry.id) } }}>
             <title>{label} · {new Date(n.entry.createdAt).toLocaleString()} · {n.entry.source}</title>
+            <rect x={p.x - 18} y={p.y - 14} width={36} height={46} fill="transparent" />
             <circle cx={p.x} cy={p.y} r={selected === n.entry.id ? 11 : 8}
               className={`graph-node ${n.active ? 'active' : ''} ${selected === n.entry.id ? 'chosen' : ''}`} />
             <text x={p.x} y={p.y + 25} textAnchor="middle">{n.x + 1}{n.entry.incomplete ? ' !' : ''}</text>
