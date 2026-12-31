@@ -7,7 +7,7 @@ import { minimalEnvironment, windowsPowerShell } from '../../../../packages/cli/
 
 // Cold Windows Server runners can take about 30 seconds to compile the
 // broker's C# code. Keep the startup bounded while allowing that first run.
-export const BROKER_STARTUP_TIMEOUT_MS = 60000
+export const BROKER_STARTUP_TIMEOUT_MS = 120000
 
 export async function startPipeServer(options: { projectId: string; root: string; scriptPath: string; source?: 'codex' | 'claude'; attachSessionId?: string; token?: string; onUnavailable?: () => void; onEvent: (event: HookEvent) => Promise<void | boolean>; onControl?: (event: unknown) => Promise<object> }) {
   if (process.platform !== 'win32') throw new Error('Windows required')

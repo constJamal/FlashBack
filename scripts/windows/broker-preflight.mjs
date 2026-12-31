@@ -16,7 +16,7 @@ const child = spawn(shell, ['-NoLogo', '-NoProfile', '-NonInteractive', '-File',
   { env, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] })
 let stdout = '', stderr = '', ready = false
 const start = Date.now()
-const timer = setTimeout(() => child.kill(), 45000)
+const timer = setTimeout(() => child.kill(), 120000)
 child.stdout.on('data', c => {
   stdout = (stdout + c.toString()).slice(0, 4096)
   if (/^READY\r?$/m.test(stdout)) { ready = true; child.kill() }
