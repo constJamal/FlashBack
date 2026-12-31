@@ -115,7 +115,14 @@ async function runAgent() {
       const events = output.split(/\r?\n/).flatMap(line => {
         try { const e = JSON.parse(line); return typeof e.type === 'string' ? [e.type] : [] } catch { return [] }
       })
-      console.log(JSON.stringify({ agentExit: code, eventTypes: [...new Set(events)], diagnosticCategories: categories }))
+      const items = output.split(/\r?\n/).flatMap(line => {
+        try { const e = JSON.parse(line); return e.item?.type ? [e.item.type] : [] } catch { return [] }
+      })
+      const reason = ['401', 'unauthorized', 'authentication failed', 'not logged in', 'invalid model',
+        'model is not supported', 'usage limit', 'rate limit', 'sandbox', 'permission denied',
+        'access is denied', 'blocked by policy', 'failed to connect', 'reconnecting'].filter(s => output.toLowerCase().includes(s))
+      console.log(JSON.stringify({ agentExit: code, eventTypes: [...new Set(events)],
+        itemTypes: [...new Set(items)], diagnosticCategories: categories, reason }))
       code === 0 ? resolveDone() : reject(new Error('Signed-in agent exited unsuccessfully.'))
     })
   })
