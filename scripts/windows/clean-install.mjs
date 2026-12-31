@@ -107,7 +107,10 @@ async function launch(file, version) {
     catch { await new Promise(r => setTimeout(r, 500)) }
   }
   assert(browser, 'Packaged app did not expose its local test connection.')
-  const page = browser.contexts()[0].pages()[0]
+  const context = browser.contexts()[0]
+  assert(context, 'Packaged app has no browser context.')
+  const page = context.pages()[0] ?? await context.waitForEvent('page', { timeout: 120000 })
+  await page.getByRole('button', { name: 'About', exact: true }).waitFor({ timeout: 120000 })
   assert(page, 'Packaged app has no window.')
   await page.getByRole('button', { name: 'About', exact: true }).click()
   await page.getByRole('region', { name: 'About Flashback' }).waitFor()
