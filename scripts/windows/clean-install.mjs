@@ -57,8 +57,9 @@ function dialog(title, button, message = '', folder = '') {
 function start(file, args = []) {
   const child = spawn(file, args, { env, stdio: 'ignore' })
   const done = new Promise((resolveDone, reject) => {
+    const timer = setTimeout(() => { child.kill(); reject(new Error('Packaged launcher did not exit.')) }, 180000)
     child.once('error', reject)
-    child.once('exit', code => resolveDone(code))
+    child.once('exit', code => { clearTimeout(timer); resolveDone(code) })
   })
   return { child, done }
 }

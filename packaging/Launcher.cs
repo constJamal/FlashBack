@@ -75,6 +75,7 @@ public static class Launcher {
     }
     static string Shortcut { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "Flashback.lnk"); } }
     static void MakeShortcut() {
+        Directory.CreateDirectory(Path.GetDirectoryName(Shortcut));
         var shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
         dynamic shortcut = ((dynamic)shell).CreateShortcut(Shortcut);
         shortcut.TargetPath = Path.Combine(Install, "Flashback.exe");
@@ -166,6 +167,7 @@ public static class Launcher {
             return 2;
 #endif
         } catch (Exception e) {
+            if (Array.Exists(args, a => a == "--install" || a == "--keep-history" || a == "--worker-keep")) return 1;
             MessageBox.Show("Flashback could not finish: " + e.Message, "Flashback", MessageBoxButtons.OK, MessageBoxIcon.Error);
             return 1;
         }
