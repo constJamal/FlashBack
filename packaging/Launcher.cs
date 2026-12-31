@@ -168,7 +168,8 @@ public static class Launcher {
             try { using (var parent = Process.GetProcessById(parentId)) { if (!parent.WaitForExit(30000)) return 2; } }
             catch (ArgumentException) { }
             using (var p = Start(Path.Combine(Install, "Flashback.exe"), new string[] { "--maintenance-uninstall", args[0] == "--worker-keep" ? "--keep-history" : "--interactive" }, false)) {
-                p.WaitForExit(); if (p.ExitCode != 0) return p.ExitCode;
+                p.WaitForExit();
+                if (p.ExitCode != 0) { Console.Error.WriteLine("uninstall: maintenance failed " + p.ExitCode); return p.ExitCode; }
             }
             string cache = Path.Combine(Local, "Flashback", "portable-cache", Hash(Path.Combine(Install, "Flashback.exe") + Payload.Hash));
             if (Directory.Exists(cache)) RemoveOwn(cache, Marker);
@@ -179,6 +180,8 @@ public static class Launcher {
             return 2;
 #endif
         } catch (Exception e) {
+            if (Array.Exists(args, a => a == "--worker-keep" || a == "--worker"))
+                Console.Error.WriteLine("uninstall failure: " + e.GetType().Name + " " + e.HResult);
             if (Array.Exists(args, a => a.StartsWith("--remote-debugging-port=", StringComparison.Ordinal))) {
                 Console.Error.WriteLine("launcher failure: " + e.GetType().Name + " " + e.HResult);
                 return 1;

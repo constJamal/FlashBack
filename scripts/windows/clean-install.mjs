@@ -58,7 +58,7 @@ function start(file, args = []) {
   const child = spawn(file, args, { env, stdio: ['ignore', 'ignore', 'pipe'] })
   child.stderr?.on('data', chunk => {
     for (const line of chunk.toString().split(/\r?\n/)) {
-      if (/^launcher: (preparing runtime|starting runtime)$|^launcher failure: [A-Za-z]+Exception -?\d+$/.test(line)) console.log(line)
+      if (/^launcher: (preparing runtime|starting runtime)$|^launcher failure: [A-Za-z]+Exception -?\d+$|^uninstall: maintenance failed \d+$|^uninstall failure: [A-Za-z]+Exception -?\d+$/.test(line)) console.log(line)
     }
   })
   const done = new Promise((resolveDone, reject) => {
@@ -119,8 +119,18 @@ async function launch(file, version) {
   await page.getByRole('button', { name: 'About', exact: true }).click()
   const close = async () => {
     const session = await browser.newBrowserCDPSession()
+    const processes = await session.send('SystemInfo.getProcessInfo')
+    const pid = processes.processInfo.find(p => p.type === 'browser')?.id
+    assert(pid, 'Could not identify the packaged app process.')
     await session.send('Browser.close').catch(() => {})
     await browser.close().catch(() => {})
+    const deadline = Date.now() + 180000
+    while (Date.now() < deadline) {
+      try { globalThis.process.kill(pid, 0) }
+      catch (error) { if (error.code === 'ESRCH') return; throw error }
+      await new Promise(r => setTimeout(r, 500))
+    }
+    throw new Error('Packaged app did not finish shutting down.')
   }
   return { page, close }
 }

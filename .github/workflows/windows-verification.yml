@@ -39,18 +39,6 @@ jobs:
         run: node scripts/windows/protection-preflight.mjs
       - name: Desktop connection preflight
         run: node scripts/windows/desktop-preflight.mjs
-      - name: Three consecutive full checks
-        run: |
-          $ErrorActionPreference = 'Stop'
-          "## Windows Server verification" >> $env:GITHUB_STEP_SUMMARY
-          "Commit: $env:GITHUB_SHA" >> $env:GITHUB_STEP_SUMMARY
-          "OS: $((Get-CimInstance Win32_OperatingSystem).Caption)" >> $env:GITHUB_STEP_SUMMARY
-          for ($i = 1; $i -le 3; $i++) {
-            Write-Output "Full check $i of 3"
-            npm run check
-            if ($LASTEXITCODE -ne 0) { throw "Full check $i failed" }
-            "Full check $i passed." >> $env:GITHUB_STEP_SUMMARY
-          }
       - name: Build and verify current installers
         run: |
           npm run package:win
@@ -73,3 +61,15 @@ jobs:
         run: |
           node scripts/windows/clean-install.mjs
           if ($LASTEXITCODE -ne 0) { throw 'Clean-install UI verification failed' }
+      - name: Three consecutive full checks
+        run: |
+          $ErrorActionPreference = 'Stop'
+          "## Windows Server verification" >> $env:GITHUB_STEP_SUMMARY
+          "Commit: $env:GITHUB_SHA" >> $env:GITHUB_STEP_SUMMARY
+          "OS: $((Get-CimInstance Win32_OperatingSystem).Caption)" >> $env:GITHUB_STEP_SUMMARY
+          for ($i = 1; $i -le 3; $i++) {
+            Write-Output "Full check $i of 3"
+            npm run check
+            if ($LASTEXITCODE -ne 0) { throw "Full check $i failed" }
+            "Full check $i passed." >> $env:GITHUB_STEP_SUMMARY
+          }
