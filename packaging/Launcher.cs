@@ -104,12 +104,14 @@ public static class Launcher {
 #if PORTABLE
             bool verifyLaunch = Array.Exists(args, a => a.StartsWith("--remote-debugging-port=", StringComparison.Ordinal));
             if (verifyLaunch) Console.Error.WriteLine("launcher: preparing runtime");
-            string cache = Path.Combine(Local, "Flashback", "portable-cache", Hash(Self), Payload.Hash);
+            string cache = Path.Combine(Local, "Flashback", "portable-cache", Hash(Self + Payload.Hash));
             string core = Path.Combine(cache, "FlashbackCore.exe");
             if (!File.Exists(core)) {
                 string temp = cache + ".pending-" + Guid.NewGuid().ToString("N");
                 try {
-                    Extract(temp); File.WriteAllText(Path.Combine(temp, Marker), Payload.Hash);
+                    Directory.CreateDirectory(temp);
+                    File.WriteAllText(Path.Combine(temp, Marker), Payload.Hash);
+                    Extract(temp);
                     Directory.CreateDirectory(Path.GetDirectoryName(cache));
                     try { Directory.Move(temp, cache); } catch (IOException) { if (!File.Exists(core)) throw; }
                 } finally { if (Directory.Exists(temp)) RemoveOwn(temp, Marker); }
@@ -161,7 +163,7 @@ public static class Launcher {
             using (var p = Start(Path.Combine(Install, "Flashback.exe"), new string[] { "--maintenance-uninstall", args[0] == "--worker-keep" ? "--keep-history" : "--interactive" }, false)) {
                 p.WaitForExit(); if (p.ExitCode != 0) return p.ExitCode;
             }
-            string cache = Path.Combine(Local, "Flashback", "portable-cache", Hash(Path.Combine(Install, "Flashback.exe")), Payload.Hash);
+            string cache = Path.Combine(Local, "Flashback", "portable-cache", Hash(Path.Combine(Install, "Flashback.exe") + Payload.Hash));
             if (Directory.Exists(cache)) RemoveOwn(cache, Marker);
             RemoveOwn(Install, Marker);
             if (File.Exists(Shortcut)) File.Delete(Shortcut);
