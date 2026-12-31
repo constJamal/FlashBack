@@ -37,13 +37,19 @@ export async function protect(script: string, value: object): Promise<Buffer> {
       windowsHide: true, env: minimalEnvironment(), stdio: ['pipe', 'pipe', 'ignore']
     })
     let result = ''
-    const timer = setTimeout(() => child.kill(), 10000)
+    const timer = setTimeout(() => {
+      probeFailure('protect-timeout', new Error('Windows protection timeout'))
+      child.kill()
+    }, 10000)
     child.stdout.on('data', chunk => { result += chunk.toString(); if (result.length > 65536) child.kill() })
     child.stdin.on('error', () => {})
     child.once('error', () => { clearTimeout(timer); reject(new Error('Windows protection unavailable')) })
     child.once('close', code => {
       clearTimeout(timer)
-      if (code !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(result)) reject(new Error('Windows protection unavailable'))
+      if (code !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(result)) {
+        probeFailure('protect-exit', new Error('Windows protection unavailable'))
+        reject(new Error('Windows protection unavailable'))
+      }
       else resolve(Buffer.from(result, 'base64'))
     })
     child.stdin.end(JSON.stringify(value))
