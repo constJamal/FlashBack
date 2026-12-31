@@ -27,6 +27,9 @@ local web app and reviews the generated Flashback hooks before running
 Claude Code with local project settings and Read and Edit tools. It exercises
 real edits, two protected checks, the fix, undo and restart. It does not
 verify the interactive hook-trust dialog. It does not run in CI or use an API key.
+The script refuses a managed or other API key. If it refuses, use Claude
+Code's `/login` flow to select a Claude subscription account, then check
+`claude auth status` before retrying. No credits are purchased by the test.
 Running it consumes the signed-in account's available usage allowance.
 
 After building, explicitly opt in with

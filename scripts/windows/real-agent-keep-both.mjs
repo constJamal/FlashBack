@@ -23,6 +23,7 @@ const claude = location.stdout.split(/\r?\n/)[0]
 const auth = await execute(claude, ['auth', 'status'], { env, timeout: 15000 })
 const authStatus = JSON.parse(auth.stdout)
 assert(authStatus.loggedIn && authStatus.authMethod === 'claude.ai', 'Claude.ai sign-in is required.')
+assert(authStatus.apiKeySource === 'none', 'A subscription login with no API key is required. Sign in with /login before retrying.')
 const root = await mkdtemp(join(tmpdir(), 'flashback-live-'))
 // Codex's Windows sandbox may reject workspace writes under the system
 // temporary directory. Create a new disposable workspace under Documents.
@@ -92,7 +93,7 @@ async function runAgent() {
   }))
   const args = ['--print', '--setting-sources', 'local', '--no-session-persistence',
     '--permission-mode', 'dontAsk', '--tools', 'Read,Edit', '--allowedTools', 'Read,Edit',
-    '--output-format', 'json',
+    '--output-format', 'json', '--model', 'sonnet',
     "Read server.cjs, then use Edit to replace 'Welcome' assigned to oldResult with 'Goodbye' and 'Old feature' assigned to feature with 'New feature'. Edit only that file."]
   await new Promise((resolveDone, reject) => {
     let output = ''
@@ -125,8 +126,15 @@ async function runAgent() {
       const reason = ['401', 'unauthorized', 'authentication failed', 'not logged in', 'invalid model',
         'model is not supported', 'usage limit', 'rate limit', 'sandbox', 'permission denied',
         'access is denied', 'blocked by policy', 'failed to connect', 'reconnecting'].filter(s => output.toLowerCase().includes(s))
+      let resultType
+      try {
+        const result = JSON.parse(output)
+        resultType = { subtype: result.subtype, isError: result.is_error,
+          errorSignals: ['credit balance', 'billing', 'not logged in', 'authentication', 'model', 'permission',
+            'connection', 'network', 'limit', 'invalid', 'error'].filter(s => JSON.stringify(result).toLowerCase().includes(s)) }
+      } catch { /* Output may include startup errors outside JSON. */ }
       console.log(JSON.stringify({ agentExit: code, eventTypes: [...new Set(events)],
-        itemTypes: [...new Set(items)], diagnosticCategories: categories, reason }))
+        itemTypes: [...new Set(items)], diagnosticCategories: categories, reason, resultType }))
       code === 0 ? resolveDone() : reject(new Error('Signed-in agent exited unsuccessfully.'))
     })
   })
@@ -134,6 +142,9 @@ async function runAgent() {
 try {
   await mkdir(profile); await writeFile(file, source)
   let page = await openApp()
+  const availability = await page.evaluate(() => window.flashback.agentState())
+  console.log(JSON.stringify({ claudeAvailable: Boolean(availability.claudeAvailable) }))
+  assert(availability.claudeAvailable, 'Flashback did not detect the supported Claude Code executable.')
   await page.getByRole('button', { name: 'Connect Claude Code', exact: true }).click()
   await expect(page.getByText('Claude Code · waiting')).toBeVisible({ timeout: 40000 })
   await page.getByRole('button', { name: 'Keep this working' }).click()
