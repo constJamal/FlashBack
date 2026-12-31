@@ -14,6 +14,7 @@ import { startPipeServer } from './pipe-server'
 import { planCodexHooks, applyCodexHooks, hookExecutable, type HookPlan, type AgentSource } from './hook-config'
 import { atomicPrivateFile, canResumeConnection, readConnection, writeConnection } from './connection-record'
 import { sendEvent } from '../../../../packages/cli/src/pipe-client'
+import { probeFailure } from './test-diagnostics'
 
 type Options = { profile: string; helper: string; broker: string; hookSource: string; source?: AgentSource;
   onTurnEnded?: (target: { project: string; store: string }, turn: string) => void }
@@ -107,8 +108,8 @@ export class AgentConnection {
     }
   }
   private async start(project: string, store: string) {
-    await this.prepareScript()
-    const token = await openInstallTransportToken(this.options.profile)
+    try { await this.prepareScript() } catch (error) { probeFailure('hook-script', error); throw error }
+    const token = await openInstallTransportToken(this.options.profile).catch(error => { probeFailure('transport-key', error); throw error })
     await storageQueue.run(async () => {
       const key = await openWindowsVaultKey(store)
       try {
@@ -120,7 +121,7 @@ export class AgentConnection {
         if (entries.length) await captureUnknownChanges(project, store, key, null, true)
         else await reconcileCapture(project, store, key)
       } finally { key.fill(0) }
-    })
+    }).catch(error => { probeFailure('initial-reconcile', error); throw error })
     const server = await startPipeServer({ projectId: basename(store), root: project, scriptPath: this.options.broker, token, source: this.source,
       onUnavailable: () => {
         this.uncertain = true; this.state = 'incomplete'
@@ -153,7 +154,7 @@ export class AgentConnection {
         })
         if (event.type === 'turn.ended' && event.turnId) this.options.onTurnEnded?.({ project, store }, event.turnId)
         return durable
-      } })
+      } }).catch(error => { probeFailure('agent-pipe', error); throw error })
     try {
       const binding = await protect(this.script, { pipe: server.pipe, token, projectId: basename(store), root: project,
         nodeExe: process.execPath, helper: this.options.helper, source: this.source })
@@ -169,7 +170,7 @@ export class AgentConnection {
   }
   async connect(project: string, store: string, plan: HookPlan) {
     await this.stop()
-    await this.start(project, store)
+    try { await this.start(project, store) } catch (error) { probeFailure('agent-start', error); throw error }
     try {
       await storageQueue.run(async () => {
         const key = await openWindowsVaultKey(store)
@@ -181,7 +182,7 @@ export class AgentConnection {
       })
       await applyCodexHooks(project, plan)
       this.state = 'waiting'
-    } catch (e) { await this.stop(); throw e }
+    } catch (e) { probeFailure('agent-connect', e); await this.stop(); throw e }
   }
   async resume(project: string, store: string): Promise<boolean> {
     await this.stop()

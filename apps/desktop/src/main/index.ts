@@ -33,6 +33,7 @@ import brokerPath from './pipe-broker.ps1?asset'
 import agentHookSource from '../../../../packages/cli/src/agent-hook.ps1?raw'
 import { ProtectionService } from './protection-service'
 import { startControlServer } from './control-server'
+import { probeFailure } from './test-diagnostics'
 import { agentVersion } from './agent-compatibility'
 import { testedVersions } from './agent-compatibility'
 import { FileWatchConnection } from './file-watch-connection'
@@ -608,7 +609,7 @@ if (singleInstance) app.whenReady().then(() => {
     }
     if (request.command === 'undo-confirm') return confirmRestore(controlWindow, request.token)
     throw new Error('Request denied')
-  }).catch(() => undefined)
+  }).catch(error => { probeFailure('control-start', error); return undefined })
   stopControl = async () => { const stop = await control; if (stop) await stop() }
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow() })
 }).catch(() => { app.quit() })
