@@ -1,6 +1,6 @@
 import { _electron as electron, expect } from '@playwright/test'
 import { mkdtemp, mkdir, writeFile, readFile, rm } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { tmpdir, homedir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { createServer } from 'node:net'
 import { execFile, spawn } from 'node:child_process'
@@ -15,14 +15,18 @@ if (process.platform !== 'win32' || process.env.GITHUB_ACTIONS ||
 }
 const execute = promisify(execFile)
 const env = Object.fromEntries(Object.entries(process.env).filter(([key, value]) =>
-  value !== undefined && !/^(OPENAI_|ANTHROPIC_|AZURE_OPENAI_|CODEX_API_KEY|ELECTRON_RUN_AS_NODE)/i.test(key) &&
+  value !== undefined && !/^(OPENAI_|ANTHROPIC_|AZURE_OPENAI_|ELECTRON_RUN_AS_NODE)/i.test(key) &&
+  (!/^CODEX_/i.test(key) || key.toUpperCase() === 'CODEX_HOME') &&
   !/(?:_TOKEN|_SECRET|_PASSWORD|_API_KEY)$/i.test(key)))
 const location = await execute('where.exe', ['codex'])
 const codex = location.stdout.split(/\r?\n/)[0]
 const auth = await execute(codex, ['login', 'status'], { env, timeout: 15000 })
 assert(/logged in using chatgpt/i.test(auth.stdout + auth.stderr), 'ChatGPT sign-in is required.')
 const root = await mkdtemp(join(tmpdir(), 'flashback-live-'))
-const project = join(root, 'project'), profile = join(root, 'runtime')
+// Codex's Windows sandbox may reject workspace writes under the system
+// temporary directory. Create a new disposable workspace under Documents.
+const project = await mkdtemp(join(homedir(), 'Documents', 'flashback-live-project-'))
+const profile = join(root, 'runtime')
 let app
 const portProbe = createServer()
 await new Promise(r => portProbe.listen(0, '127.0.0.1', r))
@@ -32,7 +36,7 @@ const file = join(project, 'server.cjs')
 const html = '<button onclick="document.querySelector(\'main\').textContent=oldResult">Log in</button>' +
   '<button onclick="document.querySelector(\'aside\').textContent=feature">New action</button><main></main><aside></aside>'
 const source = [
-  "const oldResult = 'Welcome'", '// independent feature', "const feature = 'Old feature'",
+  "const oldResult = 'Welcome';", '// independent feature', "const feature = 'Old feature';",
   'const html = ' + JSON.stringify(html),
   "require('node:http').createServer((req,res)=>{res.setHeader('Content-Type','text/html');res.end('<script>const oldResult='+JSON.stringify(oldResult)+';const feature='+JSON.stringify(feature)+'</script>'+html)}).listen(" + port + ",'127.0.0.1')"
 ].join('\n')
@@ -89,7 +93,7 @@ async function runAgent() {
   const args = ['--no-daemon', '--ask-for-approval', 'never', '--sandbox', 'workspace-write',
     '-c', trust, '--cd', project, 'exec', '--ignore-user-config',
     '--dangerously-bypass-hook-trust', '--skip-git-repo-check', '--json',
-    'In server.cjs change the Welcome string assigned to oldResult to Goodbye, and change the Old feature string assigned to feature to New feature. Edit only that file. Do not run the server.']
+    "Use apply_patch with relative path server.cjs. Replace the exact line \"const oldResult = 'Welcome';\" with \"const oldResult = 'Goodbye';\" and the exact line \"const feature = 'Old feature';\" with \"const feature = 'New feature';\". Edit only that file. Do not run commands or the server."]
   await new Promise((resolveDone, reject) => {
     let output = ''
     const child = spawn(codex, args, { env, cwd: project, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })
@@ -116,7 +120,7 @@ async function runAgent() {
         try { const e = JSON.parse(line); return typeof e.type === 'string' ? [e.type] : [] } catch { return [] }
       })
       const items = output.split(/\r?\n/).flatMap(line => {
-        try { const e = JSON.parse(line); return e.item?.type ? [e.item.type] : [] } catch { return [] }
+        try { const e = JSON.parse(line); return e.item?.type ? [e.item.type + ':' + (e.item.status ?? 'observed')] : [] } catch { return [] }
       })
       const reason = ['401', 'unauthorized', 'authentication failed', 'not logged in', 'invalid model',
         'model is not supported', 'usage limit', 'rate limit', 'sandbox', 'permission denied',
@@ -128,7 +132,7 @@ async function runAgent() {
   })
 }
 try {
-  await mkdir(project); await mkdir(profile); await writeFile(file, source)
+  await mkdir(profile); await writeFile(file, source)
   let page = await openApp()
   await page.getByRole('button', { name: 'Connect', exact: true }).click()
   await expect(page.getByText('Codex · waiting')).toBeVisible({ timeout: 40000 })
@@ -136,8 +140,10 @@ try {
   await protect(page, 'Login', 'Log in', 'Welcome')
   await runAgent()
   const broken = await readFile(file, 'utf8')
-  assert(broken.includes("const oldResult = 'Goodbye'") && broken.includes("const feature = 'New feature'"),
-    'Agent did not make the requested edits.')
+  const changedLogin = /const\s+oldResult\s*=\s*['"]Goodbye['"]/.test(broken)
+  const changedFeature = /const\s+feature\s*=\s*['"]New feature['"]/.test(broken)
+  console.log(JSON.stringify({ changedLogin, changedFeature, fileChanged: broken !== source }))
+  assert(changedLogin && changedFeature, 'Agent did not make the requested edits.')
   await expect(page.getByText('failed · turn')).toBeVisible({ timeout: 60000 })
   await protect(page, 'New feature', 'New action', 'New feature')
   await page.getByRole('button', { name: 'Fix · Keep Both' }).click()
@@ -145,7 +151,7 @@ try {
   await page.getByRole('button', { name: 'Confirm fix' }).click()
   await expect(page.getByText('Passed your 2 checks. Undo is available in History.')).toBeVisible({ timeout: 90000 })
   const fixed = await readFile(file, 'utf8')
-  assert(fixed.includes("const oldResult = 'Welcome'") && fixed.includes("const feature = 'New feature'"))
+  assert(/const\s+oldResult\s*=\s*['"]Welcome['"]/.test(fixed) && /const\s+feature\s*=\s*['"]New feature['"]/.test(fixed))
   await page.getByRole('button', { name: 'Preview undo fix' }).click()
   await page.getByRole('button', { name: 'Confirm undo' }).click()
   await expect.poll(() => readFile(file, 'utf8'), { timeout: 250000 }).toBe(broken)
@@ -160,4 +166,5 @@ try {
 } finally {
   await app?.close().catch(() => {})
   await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })
+  await rm(project, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })
 }

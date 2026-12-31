@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, readdir, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { chooseProject } from '../src/main/project-dialog'
@@ -14,7 +14,8 @@ describe('project selection', () => {
     const path = await mkdtemp(join(tmpdir(), 'flashback-'))
     folders.push(path)
     const result = await chooseProject(async () => ({ canceled: false, filePaths: [path] }))
-    expect(result).toEqual({ path, name: path.split(/[\\/]/).at(-1) })
+    const canonical = await realpath(path)
+    expect(result).toEqual({ path: canonical, name: canonical.split(/[\\/]/).at(-1) })
     expect(await readdir(path)).toEqual([])
   })
   it('rejects files and relative paths', async () => {

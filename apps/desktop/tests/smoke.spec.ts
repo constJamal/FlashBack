@@ -14,6 +14,11 @@ test('desktop shell selects a folder safely and keeps protection inactive', asyn
   const app = await electron.launch({ args: ['.', `--user-data-dir=${profile}`], env: cleanEnv })
   try {
     const page = await app.firstWindow()
+    await page.getByRole('button', { name: 'About', exact: true }).click()
+    await expect(page.getByRole('region', { name: 'About Flashback' })).toContainText('Version')
+    const build = await page.evaluate(() => window.flashback.buildInfo())
+    expect(build.commit).toMatch(/^(?:[a-f0-9]{40}|development)$/)
+    await page.getByRole('button', { name: 'About', exact: true }).click()
     await expect(page.getByRole('heading', { name: 'Open a project' })).toBeVisible()
     await expect(page.getByRole('region', { name: 'First-run guide' }).locator('li')).toHaveCount(3)
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')

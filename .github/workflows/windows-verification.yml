@@ -24,6 +24,8 @@ jobs:
           node-version: '22.24.0'
       - name: Install dependencies
         run: npm ci --no-audit --no-fund
+      - name: Windows pipe broker preflight
+        run: node scripts/windows/broker-preflight.mjs
       - name: Three consecutive full checks
         run: |
           $ErrorActionPreference = 'Stop'
@@ -42,12 +44,18 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Packaging failed' }
           npm run verify:win
           if ($LASTEXITCODE -ne 0) { throw 'Payload verification failed' }
+          foreach ($name in @('Flashback-Setup.exe', 'Flashback-Portable.exe')) {
+            $hash = (Get-FileHash -Algorithm SHA256 (Join-Path release $name)).Hash
+            "$name SHA-256: $hash" >> $env:GITHUB_STEP_SUMMARY
+          }
       - name: Build synthetic older upgrade fixture
         run: |
           & ./packaging/build.ps1 -UpgradeFixture
           if ($LASTEXITCODE -ne 0) { throw 'Fixture build failed' }
           npm run verify:fixture
           if ($LASTEXITCODE -ne 0) { throw 'Fixture verification failed' }
+          $hash = (Get-FileHash -Algorithm SHA256 release/test-fixtures/Flashback-Setup.exe).Hash
+          "Synthetic 0.9.0 setup SHA-256: $hash" >> $env:GITHUB_STEP_SUMMARY
       - name: Clean install, portable, upgrade and uninstall UI
         run: |
           node scripts/windows/clean-install.mjs
