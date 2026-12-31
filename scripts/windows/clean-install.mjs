@@ -78,6 +78,11 @@ async function uninstall(keep) {
   const process = start(uninstaller, ['--keep-history'])
   const code = await process.done
   assert.equal(code, 0)
+  const deadline = Date.now() + 180000
+  while (Date.now() < deadline) {
+    try { await access(installed) } catch (error) { if (error.code === 'ENOENT') break; throw error }
+    await new Promise(r => setTimeout(r, 1000))
+  }
   await access(vault)
   if (keep) {
     await assert.rejects(access(installed), { code: 'ENOENT' })

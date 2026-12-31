@@ -157,9 +157,16 @@ public static class Launcher {
                 bool keep = args.Length == 1;
                 if (!keep && MessageBox.Show("Uninstall Flashback?", "Flashback", MessageBoxButtons.OKCancel) != DialogResult.OK) return 2;
                 string worker = Path.Combine(Path.GetTempPath(), "Flashback-uninstall-" + Guid.NewGuid().ToString("N") + ".exe");
-                File.Copy(Self, worker); using (var p = Start(worker, new string[] { keep ? "--worker-keep" : "--worker" }, false)) { p.WaitForExit(); return p.ExitCode; }
+                File.Copy(Self, worker);
+                using (var p = Start(worker, new string[] { keep ? "--worker-keep" : "--worker", Process.GetCurrentProcess().Id.ToString() }, false)) { }
+                // The installed executable must exit before the worker removes it.
+                return 0;
             }
-            if (args.Length != 1 || (args[0] != "--worker" && args[0] != "--worker-keep") || !File.Exists(Path.Combine(Install, Marker))) return 2;
+            int parentId;
+            if (args.Length != 2 || (args[0] != "--worker" && args[0] != "--worker-keep") ||
+                !Int32.TryParse(args[1], out parentId) || !File.Exists(Path.Combine(Install, Marker))) return 2;
+            try { using (var parent = Process.GetProcessById(parentId)) { if (!parent.WaitForExit(30000)) return 2; } }
+            catch (ArgumentException) { }
             using (var p = Start(Path.Combine(Install, "Flashback.exe"), new string[] { "--maintenance-uninstall", args[0] == "--worker-keep" ? "--keep-history" : "--interactive" }, false)) {
                 p.WaitForExit(); if (p.ExitCode != 0) return p.ExitCode;
             }
