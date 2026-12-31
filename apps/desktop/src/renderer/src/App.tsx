@@ -14,6 +14,9 @@ import type { SavedProject } from '../../../../../packages/core/src/history/proj
 
 export default function App() {
   const [tutorial, setTutorial] = useState(() => !tutorialSeen())
+  const [about, setAbout] = useState(false)
+  const [build, setBuild] = useState<{ version: string; commit: string } | null>(null)
+  useEffect(() => { void window.flashback.buildInfo().then(setBuild).catch(() => {}) }, [])
   const [updates, setUpdates] = useState<UpdateState | null>(null)
   useEffect(() => { void window.flashback.checkUpdates().then(setUpdates).catch(() => {}) }, [])
   const [savedProjects, setSavedProjects] = useState<SavedProject[]>([])
@@ -182,7 +185,8 @@ export default function App() {
       <div className="rail-bottom"><span>Desktop preview</span><button className="icon-button" aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`} title="Change appearance" onClick={toggleTheme}>{theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}</button></div>
     </aside>
     <main>
-      <header className="topbar"><h1>{view === 'home' ? 'Home' : view === 'history' ? 'History' : view === 'activity' ? 'Agent activity' : view === 'protection' ? 'Keep this working' : 'Diagnostics'}</h1><div className="protection"><Circle size={6} fill="currentColor" />{agent.state === 'active' ? (agent.source === 'claude' ? 'Claude Code' : 'Codex') + ' capture active' : agent.state === 'waiting' ? 'Waiting for agent hook' : agent.state === 'incomplete' ? 'Capture incomplete' : 'Protection inactive'}</div><button className="quiet-button" onClick={() => setTutorial(true)}>Tutorial</button></header>
+      <header className="topbar"><h1>{view === 'home' ? 'Home' : view === 'history' ? 'History' : view === 'activity' ? 'Agent activity' : view === 'protection' ? 'Keep this working' : 'Diagnostics'}</h1><div className="protection"><Circle size={6} fill="currentColor" />{agent.state === 'active' ? (agent.source === 'claude' ? 'Claude Code' : 'Codex') + ' capture active' : agent.state === 'waiting' ? 'Waiting for agent hook' : agent.state === 'incomplete' ? 'Capture incomplete' : 'Protection inactive'}</div><button className="quiet-button" onClick={() => setTutorial(true)}>Tutorial</button><button className="quiet-button" onClick={() => setAbout(!about)} aria-expanded={about}>About</button></header>
+      {about && <section className="activity-card" aria-label="About Flashback"><h2>About Flashback</h2><p>Version {build?.version ?? 'unavailable'}</p><p>Commit <code>{build?.commit ?? 'unavailable'}</code></p></section>}
       {tutorial && <WelcomeTutorial close={() => { rememberTutorial(); setTutorial(false) }} />}
       {updates?.state === 'available' && <p role="status">Flashback {updates.latest} is available. <button className="quiet-button" onClick={() => setView('diagnostics')}>Review release</button></p>}
       {project && view !== 'diagnostics' && <section className="agent-controls" aria-label="Agent connection">

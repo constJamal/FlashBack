@@ -40,6 +40,8 @@ import { checkRelease, readReleaseRepository, saveReleaseRepository } from './re
 import { uninstallMaintenance } from './uninstall'
 import { validRepository } from '../../../../packages/core/src/release/updates'
 
+declare const __FLASHBACK_COMMIT__: string
+
 const here = dirname(fileURLToPath(import.meta.url))
 const rendererFile = join(here, '../renderer/index.html')
 const appUrl = !app.isPackaged && process.env.ELECTRON_RENDERER_URL
@@ -398,6 +400,10 @@ if (singleInstance) app.whenReady().then(() => {
     return projectVault(selected.project, vault)
   }
   let availableRelease: { version: string; url: string } | null = null
+  ipcMain.handle('flashback:build-info', (event, ...args) => {
+    authorize(event, args)
+    return { version: app.getVersion(), commit: __FLASHBACK_COMMIT__ }
+  })
   let updateGeneration = 0
   ipcMain.handle('flashback:check-updates', async (event, ...args) => {
     authorize(event, args)

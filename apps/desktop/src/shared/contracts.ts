@@ -16,6 +16,7 @@ export type AgentView = {
   unknown: Array<{ checkpoint: string; at: string; files: number }>
 }
 export interface FlashbackApi {
+  buildInfo(): Promise<{ version: string; commit: string }>
   checkUpdates(): Promise<{ state: 'unconfigured' | 'current' | 'available' | 'offline'; repo: string | null; version: string; latest: string | null }>
   setReleaseRepository(repo: string): Promise<void>
   openRelease(): Promise<void>

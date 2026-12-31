@@ -1,0 +1,54 @@
+name: Windows Server clean-install verification
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: windows-clean-install-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: windows-2025
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22.24.0'
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Three consecutive full checks
+        run: |
+          $ErrorActionPreference = 'Stop'
+          "## Windows Server verification" >> $env:GITHUB_STEP_SUMMARY
+          "Commit: $env:GITHUB_SHA" >> $env:GITHUB_STEP_SUMMARY
+          "OS: $((Get-CimInstance Win32_OperatingSystem).Caption)" >> $env:GITHUB_STEP_SUMMARY
+          for ($i = 1; $i -le 3; $i++) {
+            Write-Output "Full check $i of 3"
+            npm run check
+            if ($LASTEXITCODE -ne 0) { throw "Full check $i failed" }
+            "Full check $i passed." >> $env:GITHUB_STEP_SUMMARY
+          }
+      - name: Build and verify current installers
+        run: |
+          npm run package:win
+          if ($LASTEXITCODE -ne 0) { throw 'Packaging failed' }
+          npm run verify:win
+          if ($LASTEXITCODE -ne 0) { throw 'Payload verification failed' }
+      - name: Build synthetic older upgrade fixture
+        run: |
+          & ./packaging/build.ps1 -UpgradeFixture
+          if ($LASTEXITCODE -ne 0) { throw 'Fixture build failed' }
+          npm run verify:fixture
+          if ($LASTEXITCODE -ne 0) { throw 'Fixture verification failed' }
+      - name: Clean install, portable, upgrade and uninstall UI
+        run: |
+          node scripts/windows/clean-install.mjs
+          if ($LASTEXITCODE -ne 0) { throw 'Clean-install UI verification failed' }

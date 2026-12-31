@@ -1,8 +1,11 @@
+param([switch]$UpgradeFixture)
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $tempRoot = [IO.Path]::GetFullPath([IO.Path]::GetTempPath())
 $work = Join-Path $tempRoot ('flashback-package-' + [Guid]::NewGuid().ToString('N'))
 $release = Join-Path $root 'release'
+if ($UpgradeFixture) { $release = Join-Path $release 'test-fixtures' }
+$version = if ($UpgradeFixture) { '0.9.0' } else { '1.0.0' }
 $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 function Get-Sha256([string]$path) {
   $sha = [Security.Cryptography.SHA256]::Create()
@@ -42,7 +45,7 @@ try {
   New-Item -ItemType Directory -Path $app | Out-Null
   Copy-Item -LiteralPath (Join-Path $root 'out') -Destination (Join-Path $app 'out') -Recurse
   Copy-Item -LiteralPath $icon -Destination (Join-Path $app 'flashback.ico')
-  [IO.File]::WriteAllText((Join-Path $app 'package.json'), '{"name":"flashback","version":"1.0.0","type":"module","main":"out/main/index.js"}')
+  [IO.File]::WriteAllText((Join-Path $app 'package.json'), ('{"name":"flashback","version":"' + $version + '","type":"module","main":"out/main/index.js"}'))
   $probe = New-Object Diagnostics.ProcessStartInfo
   $probe.FileName = Join-Path $runtime 'FlashbackCore.exe'
   $probe.Arguments = '"' + (Join-Path $app 'out\main\flashback-cli.js') + '" --help'
@@ -63,7 +66,8 @@ try {
   function Build-Launcher([string]$mode, [string]$output, [string]$payload, [string]$hash) {
     $meta = Join-Path $work 'Payload.cs'
     [IO.File]::WriteAllText($meta, ('public static class Payload { public const string Hash = "' + $hash + '"; }'))
-    $options = @('/nologo', '/target:winexe', ('/define:' + $mode), ('/out:' + $output), ('/win32icon:' + $icon),
+    $defines = if ($UpgradeFixture) { $mode + ';UPGRADE_FIXTURE' } else { $mode }
+    $options = @('/nologo', '/target:winexe', ('/define:' + $defines), ('/out:' + $output), ('/win32icon:' + $icon),
       '/reference:System.Windows.Forms.dll', '/reference:Microsoft.CSharp.dll',
       '/reference:System.IO.Compression.dll', '/reference:System.IO.Compression.FileSystem.dll')
     if ($payload) { $options += '/resource:' + $payload + ',Flashback.Payload.zip' }

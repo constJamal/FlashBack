@@ -101,3 +101,7 @@ npm run check
 ~~~
 
 Desktop tests use disposable folders.  Review the limitations above before using real project data.
+# Windows verification
+
+See [Windows Server verification](docs/windows-server-verification.md) for
+the clean-install workflow, its limitations and the opt-in signed-in agent test.

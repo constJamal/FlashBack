@@ -3,11 +3,17 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { resolve } from 'node:path'
 import { randomBytes } from 'node:crypto'
+import { execFileSync } from 'node:child_process'
 
 const nonce = randomBytes(24).toString('base64')
+let commit = 'development'
+try {
+  const value = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
+  if (/^[a-f0-9]{40}$/.test(value)) commit = value
+} catch { /* Source archives can run in development without Git. */ }
 
 export default defineConfig({
-  main: { build: { rollupOptions: { input: { index: resolve('apps/desktop/src/main/index.ts'), 'key-service': resolve('apps/desktop/src/main/key-service.ts'), 'hook-helper': resolve('packages/cli/src/hook-helper.ts'), 'flashback-cli': resolve('packages/cli/src/flashback.ts'), 'diagnostics-worker': resolve('apps/desktop/src/main/diagnostics-worker.ts'), 'history-worker': resolve('apps/desktop/src/main/history-worker.ts') } } } },
+  main: { define: { __FLASHBACK_COMMIT__: JSON.stringify(commit) }, build: { rollupOptions: { input: { index: resolve('apps/desktop/src/main/index.ts'), 'key-service': resolve('apps/desktop/src/main/key-service.ts'), 'hook-helper': resolve('packages/cli/src/hook-helper.ts'), 'flashback-cli': resolve('packages/cli/src/flashback.ts'), 'diagnostics-worker': resolve('apps/desktop/src/main/diagnostics-worker.ts'), 'history-worker': resolve('apps/desktop/src/main/history-worker.ts') } } } },
   preload: { build: { rollupOptions: { input: {
     index: resolve('apps/desktop/src/preload/index.ts'),
     'protect-preload': resolve('apps/desktop/src/preload/protect.ts')

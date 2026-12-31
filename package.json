@@ -14,7 +14,8 @@
     "check": "npm run typecheck && npm test && npm run test:desktop",
     "flashback": "tsx packages/cli/src/flashback.ts",
     "package:win": "npm run build && powershell.exe -NoLogo -NoProfile -NonInteractive -File packaging/build.ps1",
-    "verify:win": "powershell.exe -NoLogo -NoProfile -NonInteractive -File packaging/verify.ps1"
+    "verify:win": "powershell.exe -NoLogo -NoProfile -NonInteractive -File packaging/verify.ps1",
+    "verify:fixture": "powershell.exe -NoLogo -NoProfile -NonInteractive -File packaging/verify.ps1 -UpgradeFixture"
   },
   "devDependencies": {
     "@playwright/test": "1.66.1",

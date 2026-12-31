@@ -10,10 +10,20 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("Flashback")]
 [assembly: AssemblyProduct("Flashback")]
+#if UPGRADE_FIXTURE
+[assembly: AssemblyVersion("0.9.0.0")]
+[assembly: AssemblyFileVersion("0.9.0.0")]
+#else
 [assembly: AssemblyVersion("1.0.0.0")]
 [assembly: AssemblyFileVersion("1.0.0.0")]
+#endif
 
 public static class Launcher {
+#if UPGRADE_FIXTURE
+    const string Version = "0.9.0";
+#else
+    const string Version = "1.0.0";
+#endif
     const string Marker = "flashback-install-v1";
     static string Local { get { return Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData); } }
     static string Install { get { return Path.Combine(Local, "Programs", "Flashback"); } }
@@ -76,7 +86,7 @@ public static class Launcher {
         const string key = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\Flashback";
         if (remove) { Registry.CurrentUser.DeleteSubKeyTree(key, false); return; }
         using (var k = Registry.CurrentUser.CreateSubKey(key)) {
-            k.SetValue("DisplayName", "Flashback"); k.SetValue("DisplayVersion", "1.0.0");
+            k.SetValue("DisplayName", "Flashback"); k.SetValue("DisplayVersion", Version);
             k.SetValue("DisplayIcon", Path.Combine(Install, "Flashback.exe"));
             k.SetValue("UninstallString", Quote(Path.Combine(Install, "Flashback-Uninstall.exe")));
         }
