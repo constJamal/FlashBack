@@ -102,6 +102,8 @@ public static class Launcher {
                 }
             }
 #if PORTABLE
+            bool verifyLaunch = Array.Exists(args, a => a.StartsWith("--remote-debugging-port=", StringComparison.Ordinal));
+            if (verifyLaunch) Console.Error.WriteLine("launcher: preparing runtime");
             string cache = Path.Combine(Local, "Flashback", "portable-cache", Hash(Self), Payload.Hash);
             string core = Path.Combine(cache, "FlashbackCore.exe");
             if (!File.Exists(core)) {
@@ -119,6 +121,7 @@ public static class Launcher {
                 Array.Resize(ref cli, args.Length);
                 using (var p = Start(core, cli, true)) { p.WaitForExit(); return p.ExitCode; }
             }
+            if (verifyLaunch) Console.Error.WriteLine("launcher: starting runtime");
             using (var p = Start(core, args, false)) {
                 if (args.Length > 0 && args[0] == "--maintenance-uninstall") { p.WaitForExit(); return p.ExitCode; }
             }
@@ -167,6 +170,10 @@ public static class Launcher {
             return 2;
 #endif
         } catch (Exception e) {
+            if (Array.Exists(args, a => a.StartsWith("--remote-debugging-port=", StringComparison.Ordinal))) {
+                Console.Error.WriteLine("launcher failure: " + e.GetType().Name + " " + e.HResult);
+                return 1;
+            }
             if (Array.Exists(args, a => a == "--install" || a == "--keep-history" || a == "--worker-keep")) return 1;
             MessageBox.Show("Flashback could not finish: " + e.Message, "Flashback", MessageBoxButtons.OK, MessageBoxIcon.Error);
             return 1;

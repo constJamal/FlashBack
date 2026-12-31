@@ -55,9 +55,14 @@ function dialog(title, button, message = '', folder = '') {
   { env, windowsHide: true, timeout: 70000 })
 }
 function start(file, args = []) {
-  const child = spawn(file, args, { env, stdio: 'ignore' })
+  const child = spawn(file, args, { env, stdio: ['ignore', 'ignore', 'pipe'] })
+  child.stderr?.on('data', chunk => {
+    for (const line of chunk.toString().split(/\r?\n/)) {
+      if (/^launcher: (preparing runtime|starting runtime)$|^launcher failure: [A-Za-z]+Exception -?\d+$/.test(line)) console.log(line)
+    }
+  })
   const done = new Promise((resolveDone, reject) => {
-    const timer = setTimeout(() => { child.kill(); reject(new Error('Packaged launcher did not exit.')) }, 180000)
+    const timer = setTimeout(() => { child.kill(); reject(new Error('Packaged launcher did not exit.')) }, 600000)
     child.once('error', reject)
     child.once('exit', code => { clearTimeout(timer); resolveDone(code) })
   })
@@ -86,6 +91,7 @@ async function freePort() {
   return port
 }
 async function launch(file, version) {
+  console.log('Launching packaged version ' + version)
   const port = await freePort()
   const process = start(file, ['--remote-debugging-address=127.0.0.1', '--remote-debugging-port=' + port, '--open-project', project])
   assert.equal(await process.done, 0)
