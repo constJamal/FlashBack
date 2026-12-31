@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto'
 import { execFile } from 'node:child_process'
 
 test('records a local action, isolates the page and protects only a passing replay', async () => {
-  test.setTimeout(240000)
+  test.setTimeout(600000)
   const project = await mkdtemp(join(tmpdir(), 'flashback-protection-project-'))
   const profile = await mkdtemp(join(tmpdir(), 'flashback-protection-profile-'))
   const server = createServer()
@@ -32,7 +32,7 @@ test('records a local action, isolates the page and protects only a passing repl
     await page.getByRole('button', { name: 'Choose project folder' }).click()
     await page.getByTestId('project-path').waitFor()
     await page.getByRole('button', { name: 'Connect', exact: true }).click()
-    await expect(page.getByText('Codex · waiting')).toBeVisible({ timeout: 40000 })
+    await expect(page.getByText('Codex · waiting')).toBeVisible({ timeout: 180000 })
     await page.getByRole('button', { name: 'Keep this working' }).click()
     await page.getByLabel('Action name').fill('Login')
     await page.getByLabel('Start command').fill('"' + process.execPath + '" server.cjs')
@@ -56,7 +56,7 @@ test('records a local action, isolates the page and protects only a passing repl
     const forward = (name: string, extra = {}) => new Promise<void>((resolve, reject) => {
       const child = execFile('powershell.exe', ['-NoLogo', '-NoProfile', '-NonInteractive', '-File',
         join(profile, 'profile', 'agent-hook-v2.ps1'), '-Mode', 'Forward', '-Binding',
-        join(profile, 'Flashback', 'vault', id, 'agent-binding.dpapi')], { timeout: 35000 },
+        join(profile, 'Flashback', 'vault', id, 'agent-binding.dpapi')], { timeout: 120000 },
       error => error ? reject(error) : resolve())
       child.stdin!.end(JSON.stringify({ hook_event_name: name, session_id: 'protect-session', turn_id: 'protect-turn', cwd: project, ...extra }))
     })

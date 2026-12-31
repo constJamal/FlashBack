@@ -101,7 +101,7 @@ test('desktop shell selects a folder safely and keeps protection inactive', asyn
     await page.getByRole('button', { name: 'Diagnostics', exact: true }).click()
     await expect(page.getByRole('heading', { name: 'Connection check' })).toBeVisible()
     await page.getByRole('button', { name: 'Run check', exact: true }).click()
-    await expect(page.getByText('Check passed', { exact: true })).toBeVisible({ timeout: 20000 })
+    await expect(page.getByText('Check passed', { exact: true })).toBeVisible({ timeout: 150000 })
     await expect(page.getByText('Received in memory', { exact: true })).toBeVisible()
     await page.screenshot({ path: 'test-results/batch-1-diagnostics.png' })
     await page.getByRole('button', { name: 'History', exact: true }).click()

@@ -9,7 +9,7 @@ const run = promisify(execFile)
 export async function readControlBinding(profile: string) {
   const { stdout } = await run(windowsPowerShell(), ['-NoLogo', '-NoProfile', '-NonInteractive', '-File',
     join(profile, 'control-protection.ps1'), '-Mode', 'ReadControl', '-Binding', join(profile, 'control-binding.dpapi')],
-    { windowsHide: true, timeout: 10000, maxBuffer: 32768, env: minimalEnvironment() })
+    { windowsHide: true, timeout: 90000, maxBuffer: 32768, env: minimalEnvironment() })
   const value = JSON.parse(stdout) as { pipe?: unknown; token?: unknown }
   if (typeof value.pipe !== 'string' || !/^\\\\\.\\pipe\\flashback-[a-f0-9]{36}$/.test(value.pipe) ||
     typeof value.token !== 'string' || !/^[a-f0-9]{64}$/.test(value.token)) throw new Error('Flashback is unavailable.')

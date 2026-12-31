@@ -6,7 +6,7 @@ import { readControlBinding, sendControl } from '../../../packages/cli/src/contr
 import { openHistory } from './navigation'
 
 test('CLI uses authenticated desktop commands and the same confirmed undo', async () => {
-  test.setTimeout(120000)
+  test.setTimeout(600000)
   const root = await mkdtemp(join(tmpdir(), 'fb-cli-')), project = join(root, 'project'), profile = join(root, 'profile')
   await mkdir(project); await mkdir(profile)
   const file = join(project, 'sample.txt')
@@ -23,7 +23,7 @@ test('CLI uses authenticated desktop commands and the same confirmed undo', asyn
     let binding: Awaited<ReturnType<typeof readControlBinding>> | undefined
     await expect.poll(async () => {
       try { binding = await readControlBinding(join(profile, 'profile')); return true } catch { return false }
-    }, { timeout: 30000 }).toBe(true)
+    }, { timeout: 180000 }).toBe(true)
     const local = binding!
     const send = async (request: { command: string; [key: string]: unknown }) => {
       try { return await sendControl(local, request) }

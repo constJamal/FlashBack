@@ -40,7 +40,7 @@ export async function protect(script: string, value: object): Promise<Buffer> {
     const timer = setTimeout(() => {
       probeFailure('protect-timeout', new Error('Windows protection timeout'))
       child.kill()
-    }, 10000)
+    }, 90000)
     child.stdout.on('data', chunk => { result += chunk.toString(); if (result.length > 65536) child.kill() })
     child.stdin.on('error', () => {})
     child.once('error', () => { clearTimeout(timer); reject(new Error('Windows protection unavailable')) })

@@ -27,7 +27,7 @@ async function execute(workerPath: string): Promise<DiagnosticsReport> {
         else reject(new Error('Check unavailable. Verify Windows PowerShell is available and try again.'))
       }
       const abort = () => { if (!aborting) { aborting = true; processHandle.kill() } }
-      const timer = setTimeout(abort, 25000)
+      const timer = setTimeout(abort, 120000)
       processHandle.stdout!.on('data', chunk => { if (!aborting) { data += chunk.toString(); if (data.length > 4096) abort() } })
       processHandle.once('error', () => finish())
       processHandle.once('close', code => {

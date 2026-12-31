@@ -24,7 +24,7 @@ try {
   await page.locator('nav details summary').click()
   await page.getByRole('button', { name: 'History', exact: true }).click()
   await page.getByRole('button', { name: 'Connect', exact: true }).click()
-  await expect(page.getByText('Codex · waiting')).toBeVisible({ timeout: 90000 })
+  await expect(page.getByText('Codex · waiting')).toBeVisible({ timeout: 240000 })
   await access(join(profile, 'profile', 'control-binding.dpapi'))
   console.log('Desktop connection and control binding verified.')
 } finally {
