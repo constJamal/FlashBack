@@ -13,6 +13,7 @@ A surface is proven only after real local capture, restart, rewind and safety ch
 - Antigravity CLI and Cursor executables were not found on PATH or in the usual installation locations. Their versions are unverified. Cursor configuration directories alone do not prove an installed executable.
 - Computer Use failed to initialize twice with an OS path error. Interactive agent payloads could not be collected here.
 - A subsequent retry, including a kernel reset, returned the same OS error. The installed App reported 2.0.6.0, but no App process or real probe events were present at the follow-up check. No live capture was proven.
+- Playwright connected to the installed App and created the disposable project. The app reported No Model Selected. Both visible model options were disabled, so a real agent turn could not run. The sample stayed unchanged and no hook log was created. The owned test instance was closed cleanly. Model access must be available through the normal app UI before retrying.
 - The supplied Cursor hooks URL returned documentation branded for another product. Its contents cannot establish Cursor behavior. The [Antigravity hook documentation](https://antigravity.google/docs/hooks/) describes separate data directories, conversation IDs, invocation boundaries, and a fullyIdle stop flag. Installed behavior still needs verification.
 - [Cursor hooks URL](https://cursor.com/docs/hooks) and [Antigravity hooks](https://antigravity.google/docs/hooks) were checked. No example below is represented as a real captured fixture.
 
