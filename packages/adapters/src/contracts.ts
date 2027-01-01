@@ -1,6 +1,8 @@
 export type EventType = 'session.started' | 'prompt.started' | 'action.before' | 'action.after' | 'turn.ended' | 'turn.interrupted' | 'session.ended'
+export const agentSources = ['codex', 'claude', 'cursor', 'antigravity-app', 'antigravity-ide', 'antigravity-cli'] as const
+export type AgentSource = typeof agentSources[number]
 export type HookEvent = {
-  version: 1; eventId: string; projectId: string; sessionId: string; source: 'codex' | 'claude';
+  version: 1; eventId: string; projectId: string; sessionId: string; source: AgentSource; agentVersion?: string;
   type: EventType; cwd: string; turnId?: string; actionId?: string; failed?: boolean; toolName?: string; targetMatched?: boolean; paths?: string[]; prompt?: string
 }
 export type Receipt = { status: 'received' | 'duplicate' | 'rejected'; durable: boolean; reason?: string }
@@ -14,17 +16,21 @@ export function validCandidatePath(p: string): boolean {
 export function parseEvent(value: unknown): HookEvent {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Invalid event')
   const event = value as Record<string, unknown>
-  const keys = new Set(['version', 'eventId', 'projectId', 'sessionId', 'source', 'type', 'cwd', 'turnId', 'actionId', 'failed', 'toolName', 'targetMatched', 'paths', 'prompt'])
+  const keys = new Set(['version', 'eventId', 'projectId', 'sessionId', 'source', 'agentVersion', 'type', 'cwd', 'turnId', 'actionId', 'failed', 'toolName', 'targetMatched', 'paths', 'prompt'])
   if (Object.keys(event).some(key => !keys.has(key)) || Buffer.byteLength(JSON.stringify(event)) > MAX_FRAME) throw new Error('Invalid event')
   for (const key of ['eventId', 'projectId', 'sessionId']) {
     if (typeof event[key] !== 'string' || !/^[a-zA-Z0-9_.:-]{1,128}$/.test(event[key])) throw new Error('Invalid identifier')
   }
-  if (event.version !== 1 || !['codex', 'claude'].includes(String(event.source)) || !types.has(event.type as EventType)) throw new Error('Invalid version or source')
+  if (event.version !== 1 || !agentSources.includes(event.source as AgentSource) || !types.has(event.type as EventType)) throw new Error('Invalid version or source')
   if (typeof event.cwd !== 'string' || !event.cwd || event.cwd.length > 4096 || /[\u0000-\u001f]/.test(event.cwd)) throw new Error('Invalid path')
   for (const key of ['turnId', 'actionId']) {
     if (event[key] !== undefined && (typeof event[key] !== 'string' || !/^[a-zA-Z0-9_.:-]{1,128}$/.test(event[key]))) throw new Error('Invalid identifier')
   }
-  if (event.source === 'codex' && !String(event.type).startsWith('session.') && !event.turnId) throw new Error('Missing turn')
+  const newSource = event.source !== 'codex' && event.source !== 'claude'
+  if (event.agentVersion !== undefined && (typeof event.agentVersion !== 'string' ||
+    !/^\d{1,5}\.\d{1,5}\.\d{1,5}(?:-[a-zA-Z0-9.-]{1,48})?$/.test(event.agentVersion))) throw new Error('Invalid agent version')
+  if (newSource && !event.agentVersion) throw new Error('Missing agent version')
+  if ((event.source === 'codex' || newSource) && !String(event.type).startsWith('session.') && !event.turnId) throw new Error('Missing turn')
   if (String(event.type).startsWith('action.') && !event.actionId) throw new Error('Missing action')
   if (event.failed !== undefined && (event.type !== 'action.after' || typeof event.failed !== 'boolean')) throw new Error('Invalid outcome')
   if (event.prompt !== undefined && (event.type !== 'prompt.started' || typeof event.prompt !== 'string' || event.prompt.length > 2000)) throw new Error('Invalid prompt')

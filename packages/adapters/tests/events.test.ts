@@ -3,6 +3,17 @@ import { normalizeCodex } from '../src/codex'
 import { createReceiver } from '../src/receiver'
 import { parseEvent, type HookEvent } from '../src/contracts'
 
+it('validates the new shared source contract without enabling unverified sources', async () => {
+  const candidate: HookEvent = { version: 1, eventId: 'event', projectId: 'project-1', sessionId: 'session',
+    source: 'antigravity-cli', agentVersion: '2.0.6', type: 'prompt.started', cwd: process.cwd(), turnId: 'turn' }
+  expect(parseEvent(candidate)).toEqual(candidate)
+  expect(() => parseEvent({ ...candidate, agentVersion: undefined })).toThrow()
+  expect(() => parseEvent({ ...candidate, agentVersion: 'unknown' })).toThrow()
+  expect(() => parseEvent({ ...candidate, turnId: undefined })).toThrow()
+  const receiver = createReceiver({ projectId: 'project-1', root: process.cwd(), onEvent: async () => true })
+  expect(await receiver.receive(candidate)).toMatchObject({ status: 'rejected', durable: false })
+})
+
 const root = process.cwd()
 const event = (type: HookEvent['type'], eventId: string, extra: Partial<HookEvent> = {}): HookEvent => ({
   version: 1, eventId, projectId: 'project-1', sessionId: 'session-1', source: 'codex', type, cwd: root, turnId: 'turn-1', ...extra

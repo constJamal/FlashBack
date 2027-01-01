@@ -2,7 +2,7 @@ import { realpath } from 'node:fs/promises'
 import { isAbsolute, relative } from 'node:path'
 import { parseEvent, type HookEvent, type Receipt } from './contracts'
 
-type Session = { turn?: string; ended: boolean; source?: 'codex' | 'claude'; actions: Map<string, boolean> }
+type Session = { turn?: string; ended: boolean; source?: HookEvent['source']; actions: Map<string, boolean> }
 const rejected = (): Receipt => ({ status: 'rejected', durable: false, reason: 'Invalid event, scope or lifecycle' })
 export function createReceiver(options: { projectId: string; root: string; source?: 'codex' | 'claude'; attachSessionId?: string; onEvent: (event: HookEvent) => Promise<void | boolean> }) {
   const sessions = new Map<string, Session>()
@@ -12,6 +12,8 @@ export function createReceiver(options: { projectId: string; root: string; sourc
   async function process(value: unknown): Promise<Receipt> {
     try {
       let event = parseEvent(value)
+      // New sources are disabled until their real hook behavior is verified.
+      if (event.source !== 'codex' && event.source !== 'claude') return rejected()
       if (event.projectId !== options.projectId || options.source && event.source !== options.source || !isAbsolute(event.cwd)) return rejected()
       const root = await realpath(options.root)
       const cwd = await realpath(event.cwd)
