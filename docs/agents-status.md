@@ -12,6 +12,7 @@ A surface is proven only after real local capture, restart, rewind and safety ch
 - Antigravity App executable reports 2.0.6.0. The staged IDE package reports 1.0.107.0; an installed, runnable IDE version has not been verified.
 - Antigravity CLI and Cursor executables were not found on PATH or in the usual installation locations. Their versions are unverified. Cursor configuration directories alone do not prove an installed executable.
 - Computer Use failed to initialize twice with an OS path error. Interactive agent payloads could not be collected here.
+- A subsequent retry, including a kernel reset, returned the same OS error. The installed App reported 2.0.6.0, but no App process or real probe events were present at the follow-up check. No live capture was proven.
 - The supplied Cursor hooks URL returned documentation branded for another product. Its contents cannot establish Cursor behavior. The [Antigravity hook documentation](https://antigravity.google/docs/hooks/) describes separate data directories, conversation IDs, invocation boundaries, and a fullyIdle stop flag. Installed behavior still needs verification.
 - [Cursor hooks URL](https://cursor.com/docs/hooks) and [Antigravity hooks](https://antigravity.google/docs/hooks) were checked. No example below is represented as a real captured fixture.
 
