@@ -2,11 +2,33 @@
 
 Flashback is a Windows desktop app for reviewing and undoing AI coding changes while keeping independent later edits. It stores encrypted checkpoints locally and can replay protected actions in a local web app.
 
-**V1 is still in testing.** Clean Windows installation, portable launch, upgrade and uninstall have not yet been verified on a clean machine or VM. Do not treat this build as a finished release. Use a disposable project first and keep independent backups.
+**V1 is an initial Windows release.** Use a disposable project first and keep independent backups. Capture and rewind depend on the supported agent hooks and the files included in your checkpoints.
+
+## Download and install
+
+Open the [latest release](https://github.com/constJamal/FlashBack/releases/latest) and download `Flashback-Setup.exe` for a current-user installation or `Flashback-Portable.exe` to run without installing. Download `SHA256SUMS.txt` and compare the file hash before running it.
+
+~~~powershell
+Get-FileHash .\Flashback-Setup.exe -Algorithm SHA256
+~~~
+
+The executables are unsigned. The checksum helps detect a changed download, but does not establish the publisher's identity. Only run files from a source you trust.
+
+Keep Flashback closed while installing an update. Portable history remains tied to the Windows account and computer. Moving the portable executable may require reconnecting its hooks.
+
+## Agent support
+
+| Agent | V1 support |
+| --- | --- |
+| Codex | Local hooks are supported. A signed-in Codex CLI native patch was verified through capture, Keep Both and undo. Desktop native patch capture was tested separately. Shell actions and other tool types may remain unverified. |
+| Claude Code | Local hooks are supported for the tested 2.1.104 version. Read, Edit and Write hook behavior was tested with a local scripted model endpoint. Other versions and actions need verification. |
+| Antigravity | No native Flashback hook adapter is included. File watching can record changes as source unknown. It cannot establish turn attribution or guarantee turn rewind. |
+
+For other agents, use file-only watching and review the capture status. Connect only one supported agent per project. Keep Flashback running while the agent edits.
 
 ## Install and run
 
-The repository does not publish a release or installer download. On Windows, build from a trusted source checkout with Node.js 22.12 or newer and npm installed. PowerShell 7 (pwsh) is required for the full development test suite. Windows PowerShell and the .NET Framework compiler are used for packaging.
+To build from source on Windows, install Node.js 22.12 or newer and npm. PowerShell 7 (pwsh) is required for the full development test suite. Windows PowerShell and the .NET Framework compiler are used for packaging.
 
 ~~~powershell
 git clone https://github.com/constJamal/FlashBack.git
@@ -83,7 +105,7 @@ Hook connection changes project agent settings after a preview and saves a backu
 
 ## Limitations
 
-- Clean-machine installer, portable, upgrade and uninstall checks remain outstanding. Clean-machine release testing is still required.
+- Windows Server clean install, portable launch, synthetic upgrade and keep-history uninstall passed. The interactive history-deletion dialog remains unverified. See [Windows verification](docs/windows-server-verification.md).
 - Capture requires supported hooks and the app to be running. Offline or ambiguous changes may be incomplete or attributed to an unknown source.
 - Real Codex shell read and edit capture remain unverified. Cursor and Antigravity hooks are unsupported. Other versions, WSL and remote environments are not certified.
 - Checkpoints are collected over time. Path checks do not protect against a malicious process swapping paths during a scan or write.
