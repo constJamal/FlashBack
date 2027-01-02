@@ -1,4 +1,4 @@
-import { openHistory } from './navigation'
+import { openAdvanced, openHistory } from './navigation'
 import { test, expect, _electron as electron } from '@playwright/test'
 import { mkdtemp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -98,6 +98,7 @@ test('desktop shell selects a folder safely and keeps protection inactive', asyn
     await page.screenshot({ path: 'test-results/batch-1-dark.png' })
     await page.getByRole('button', { name: 'Switch to light theme' }).click()
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
+    await openAdvanced(page)
     await page.getByRole('button', { name: 'Diagnostics', exact: true }).click()
     await expect(page.getByRole('heading', { name: 'Connection check' })).toBeVisible()
     await page.getByRole('button', { name: 'Run check', exact: true }).click()
@@ -142,6 +143,7 @@ test('closing the app during a check terminates owned diagnostic work', async ()
   try {
     const page = await app.firstWindow()
     await openHistory(page)
+    await openAdvanced(page)
     await page.getByRole('button', { name: 'Diagnostics', exact: true }).click()
     await page.getByRole('button', { name: 'Run check', exact: true }).click()
     await expect(page.getByRole('button', { name: 'Checking…' })).toBeVisible()

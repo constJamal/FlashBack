@@ -1,4 +1,4 @@
-import { openHistory } from './navigation'
+import { openAdvanced, openHistory } from './navigation'
 import { test, expect, _electron as electron } from '@playwright/test'
 import { mkdtemp, mkdir, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -89,6 +89,7 @@ for (const mode of ['patch', 'shell'] as const) test(`connects a disposable proj
     await page.getByRole('button', { name: 'Preview turn rewind' }).click()
     await expect(page.getByRole('heading', { name: 'Restore preview' })).toBeVisible()
     await page.getByRole('button', { name: 'Cancel preview' }).click()
+    await openAdvanced(page)
     await page.getByRole('button', { name: 'Agent activity' }).click()
     await expect(page.getByText(/complete · 1 changed files/)).toBeVisible({ timeout: 20000 })
     if (mode === 'patch') {
@@ -108,6 +109,7 @@ for (const mode of ['patch', 'shell'] as const) test(`connects a disposable proj
       const undo = await page.evaluate(() => window.flashback.previewUndo())
       expect((await page.evaluate(token => window.flashback.confirmRestore(token), undo.token)).state).toBe('completed')
       expect(await readFile(join(project, 'a.txt'), 'utf8')).toBe('after')
+      await openAdvanced(page)
       await page.getByRole('button', { name: 'Agent activity' }).click()
     }
     await page.getByRole('button', { name: 'Preview turn rewind' }).click()

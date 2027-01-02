@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ArrowUpRight, Check, ChevronsLeft, Circle, Folder, History, Moon, Plus, SlidersHorizontal, Sun, Undo2 } from 'lucide-react'
+import { ArrowUpRight, Check, Circle, Folder, History, House, Moon, Plus, SlidersHorizontal, Sun, Undo2 } from 'lucide-react'
 import type { AgentView, CheckpointSummary, CleanupPreview, DiagnosticsReport, Project, RestoreChoice, RestoreOutcome, RestoreState, RestoreView, RestoreProgress } from '../../shared/contracts'
 import { AgentActivity } from './AgentActivity'
 import { StoragePolicySettings } from './StoragePolicySettings'
@@ -166,7 +166,11 @@ export default function App() {
   }
   return <div className="app-shell">
     <aside className="rail">
-      <div className="brand"><ChevronsLeft size={23} strokeWidth={1.7} /><span>Flashback</span></div>
+      <div className="brand"><svg className="brand-mark" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M5 17L11 12L17 5M11 12L19 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+        <circle cx="5" cy="17" r="2.5" fill="currentColor" /><circle cx="11" cy="12" r="2.5" fill="currentColor" />
+        <circle cx="17" cy="5" r="2.5" fill="currentColor" /><circle cx="19" cy="16" r="2" fill="currentColor" />
+      </svg><span>Flashback</span></div>
       <div className="project-switch"><Folder size={15} /><span>{project?.name ?? 'No project'}</span><button className="icon-button" aria-label="Add project" title="Open a project folder" onClick={() => void selectProject()} disabled={busy}><Plus size={15} /></button></div>
       {savedProjects.length > 0 && <label className="saved-project-select">Saved projects
         <select aria-label="Saved projects" value={savedProjects.find(p => p.path === project?.path)?.id ?? ''} disabled={busy}
@@ -174,9 +178,9 @@ export default function App() {
           <option value="">Choose a project</option>{savedProjects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
         </select></label>}
       <nav aria-label="Workspace">
-        <button className={view === 'home' ? 'nav-item active' : 'nav-item'} onClick={() => { setView('home'); setAdvancedOpen(false) }}>Home</button>
+        <button className={view === 'home' ? 'nav-item active' : 'nav-item'} onClick={() => { setView('home'); setAdvancedOpen(false) }}><House size={16} />Home</button>
+        <button className={view === 'history' ? 'nav-item active' : 'nav-item'} onClick={() => { setView('history'); setAdvancedOpen(false) }}><History size={16} />History</button>
         <details open={advancedOpen} onToggle={e => setAdvancedOpen(e.currentTarget.open)}><summary>Advanced</summary>
-          <button className={view === 'history' ? 'nav-item active' : 'nav-item'} onClick={() => setView('history')}><History size={16} />History</button>
           <button className={view === 'activity' ? 'nav-item active' : 'nav-item'} onClick={() => setView('activity')}><Circle size={14} />Agent activity</button>
           <button className={view === 'diagnostics' ? 'nav-item active' : 'nav-item'} onClick={() => setView('diagnostics')}><SlidersHorizontal size={16} />Diagnostics</button>
         </details>
@@ -202,6 +206,7 @@ export default function App() {
       {project && <div hidden={view !== 'history'}><StorageEstimate key={project.path} revision={estimateRevision} onReady={setEstimateReady} /></div>}
       {error && <p role="alert" className="error-message">{error}</p>}
       {view === 'home' ? <Home project={project} agent={agent} busy={busy || restoreState.pending} choose={() => void selectProject()} manage={() => setView('protection')}
+        revision={checkpoints.map(c => c.id).join(',')} inspect={id => { if (!busy && !restoreState.pending) void inspectCheckpoint(id) }} openHistory={() => { setView('history'); setAdvancedOpen(false) }}
         onResult={result => { setOutcome(result); setView('history'); setAdvancedOpen(true); void refreshRestore() }} /> :
       view === 'protection' ? <ProtectionPanel project={project?.path} /> : view === 'activity' ? <AgentActivity agent={agent} busy={busy || !project || restoreState.pending} time={restoreTime} setTime={setRestoreTime} inspect={inspectCheckpoint} preview={openRestore}
         onSelectiveResult={result => { setOutcome(result); setView('history'); void refreshRestore(); void window.flashback.listCheckpoints().then(setCheckpoints).catch(() => {}) }} /> : view === 'history' ? <div className="history-workspace">
