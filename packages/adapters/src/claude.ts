@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { isAbsolute, relative, resolve } from 'node:path'
 import { parseEvent, validCandidatePath, type EventType, type HookEvent } from './contracts'
+import { memoryExcerpt } from './memory-text'
 
 const events: Record<string, EventType> = { SessionStart: 'session.started', UserPromptSubmit: 'prompt.started',
   PreToolUse: 'action.before', PostToolUse: 'action.after', Stop: 'turn.ended', SessionEnd: 'session.ended' }
@@ -22,6 +23,7 @@ export function normalizeClaude(input: unknown, projectId: string, projectRoot?:
   const sessionId = typeof hook.session_id === 'string' ? 'claude:' + hook.session_id : hook.session_id
   const event = { version: 1, source: 'claude', type, projectId, sessionId, cwd: hook.cwd,
     ...(type === 'prompt.started' && typeof hook.prompt === 'string' ? { prompt: hook.prompt.length > 2000 ? hook.prompt.slice(0, 1999) + '…' : hook.prompt } : {}),
+    ...(type === 'turn.ended' && typeof hook.last_assistant_message === 'string' ? { summary: memoryExcerpt(hook.last_assistant_message, 600) } : {}),
     ...(type.startsWith('action.') ? { actionId: hook.tool_use_id } : {}),
     ...(type.startsWith('action.') && typeof hook.tool_name === 'string' ? { toolName: hook.tool_name } : {}),
     ...(paths ? { paths } : {}) }

@@ -5,7 +5,7 @@ $tempRoot = [IO.Path]::GetFullPath([IO.Path]::GetTempPath())
 $work = Join-Path $tempRoot ('flashback-package-' + [Guid]::NewGuid().ToString('N'))
 $release = Join-Path $root 'release'
 if ($UpgradeFixture) { $release = Join-Path $release 'test-fixtures' }
-$version = if ($UpgradeFixture) { '0.9.0' } else { '1.0.0' }
+$version = if ($UpgradeFixture) { '0.9.0' } else { '1.0.1' }
 $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 function Get-Sha256([string]$path) {
   $sha = [Security.Cryptography.SHA256]::Create()

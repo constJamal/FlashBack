@@ -16,6 +16,10 @@ export type AgentView = {
   unknown: Array<{ checkpoint: string; at: string; files: number }>
 }
 export interface FlashbackApi {
+  projectMemory(): Promise<import('../../../../packages/core/src/memory/project-memory').MemoryView>
+  shareProjectMemory(share: boolean): Promise<import('../../../../packages/core/src/memory/project-memory').MemoryView>
+  editProjectMemory(input: { checkpoint: string | null; notes: import('../../../../packages/core/src/memory/project-memory').MemoryNotes }): Promise<import('../../../../packages/core/src/memory/project-memory').MemoryView>
+  exportProjectMemory(): Promise<boolean>
   buildInfo(): Promise<{ version: string; commit: string }>
   checkUpdates(): Promise<{ state: 'unconfigured' | 'current' | 'available' | 'offline'; repo: string | null; version: string; latest: string | null }>
   setReleaseRepository(repo: string): Promise<void>

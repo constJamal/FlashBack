@@ -27,7 +27,8 @@ export async function sendEvent(pipe: string, token: string, event: unknown, tim
       if (data.length < length + 4) return
       try {
         const reply = JSON.parse(data.subarray(4, length + 4).toString('utf8'))
-        if (!['received', 'duplicate', 'rejected'].includes(reply.status) || typeof reply.durable !== 'boolean') throw new Error('Invalid reply')
+        if (!['received', 'duplicate', 'rejected'].includes(reply.status) || typeof reply.durable !== 'boolean' ||
+          reply.memoryContext !== undefined && (typeof reply.memoryContext !== 'string' || reply.memoryContext.length > 4000)) throw new Error('Invalid reply')
         finish(undefined, reply)
       } catch { finish(new Error('Invalid reply')) }
     })

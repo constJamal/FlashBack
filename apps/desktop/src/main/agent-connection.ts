@@ -15,6 +15,7 @@ import { planCodexHooks, applyCodexHooks, hookExecutable, type HookPlan, type Ag
 import { atomicPrivateFile, canResumeConnection, readConnection, writeConnection } from './connection-record'
 import { sendEvent } from '../../../../packages/cli/src/pipe-client'
 import { probeFailure } from './test-diagnostics'
+import { agentMemoryContext, syncProjectMemory } from '../../../../packages/core/src/memory/project-memory'
 
 type Options = { profile: string; helper: string; broker: string; hookSource: string; source?: AgentSource;
   onTurnEnded?: (target: { project: string; store: string }, turn: string) => void }
@@ -62,6 +63,7 @@ export class AgentConnection {
   private monitor?: ReturnType<typeof watchProject>
   private uncertain = false
   private verifiedTurn = false
+  private memoryContext?: string
   private current?: { project: string; store: string }
   private state: AgentState['state'] = 'disconnected'
   constructor(private readonly options: Options) {}
@@ -129,6 +131,7 @@ export class AgentConnection {
       } finally { key.fill(0) }
     }).catch(error => { probeFailure('initial-reconcile', error); throw error })
     const server = await startPipeServer({ projectId: basename(store), root: project, scriptPath: this.options.broker, token, source: this.source,
+      getMemoryContext: () => this.memoryContext,
       onUnavailable: () => {
         this.uncertain = true; this.state = 'incomplete'
         void storageQueue.run(async () => {
@@ -148,6 +151,10 @@ export class AgentConnection {
           const key = await openWindowsVaultKey(store)
           try {
             const durable = await processAgentEvent(project, store, key, event, captureDeadline)
+            if (durable && (event.type === 'prompt.started' || event.type === 'turn.ended')) {
+              try { this.memoryContext = agentMemoryContext(await syncProjectMemory(store, key)) }
+              catch { this.memoryContext = undefined }
+            }
             if (durable && event.type === 'turn.ended') {
               const history = await readAgentHistory(store, key)
               this.verifiedTurn = history.sessions.some(s => s.id === event.sessionId &&
@@ -227,6 +234,7 @@ export class AgentConnection {
     const current = this.current
     this.current = undefined
     this.verifiedTurn = false
+    this.memoryContext = undefined
     if (current) await storageQueue.run(async () => {
       const key = await openWindowsVaultKey(current.store)
       try { const history = await readAgentHistory(current.store, key); interruptOpenTurns(history); await writeAgentHistory(current.store, key, history) }

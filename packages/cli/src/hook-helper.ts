@@ -18,6 +18,8 @@ async function main() {
   if (!event) return
   const receipt = await sendEvent(process.env.FLASHBACK_PIPE ?? '', process.env.FLASHBACK_TOKEN ?? '', event, process.env.FLASHBACK_REQUIRE_DURABLE === '1' ? 24000 : 2000)
   if (receipt.status === 'rejected' || process.env.FLASHBACK_REQUIRE_DURABLE === '1' && !receipt.durable) throw new Error('Capture unavailable')
+  if (event.type === 'prompt.started' && receipt.durable && receipt.memoryContext)
+    process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'UserPromptSubmit', additionalContext: receipt.memoryContext } }))
 }
 
 function warn() {

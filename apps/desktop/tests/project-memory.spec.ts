@@ -1,0 +1,66 @@
+import { test, expect, _electron as electron } from '@playwright/test'
+import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { openHistory } from './navigation'
+
+test('edits project memory, exports linked Markdown and reloads it after restart', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'fb-memory-desktop-')), project = join(root, 'project'), profile = join(root, 'profile'), exports = join(root, 'exports')
+  await mkdir(project); await mkdir(profile); await mkdir(exports); await writeFile(join(project, 'sample.txt'), 'one')
+  const env = Object.fromEntries(Object.entries({ ...process.env, FLASHBACK_TEST_ROOT: profile })
+    .filter((e): e is [string, string] => e[0] !== 'ELECTRON_RUN_AS_NODE' && e[1] !== undefined))
+  let app = await electron.launch({ args: ['.'], env })
+  try {
+    await app.evaluate(({ dialog }, path) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [path] }) }, project)
+    let page = await app.firstWindow()
+    await page.getByRole('button', { name: 'Choose project folder' }).click()
+    await openHistory(page)
+    await page.getByRole('button', { name: 'Create checkpoint' }).click()
+    await expect(page.getByRole('status').filter({ hasText: 'Complete' })).toBeVisible()
+    await page.getByRole('button', { name: 'Memory', exact: true }).click()
+    await page.getByRole('button', { name: 'Edit notes' }).click()
+    await page.getByLabel('Project goal and notes').fill('Build a local editor')
+    await page.getByRole('button', { name: 'Save notes' }).click()
+    await expect(page.getByRole('status')).toHaveText('Notes saved.')
+    await page.getByRole('button', { name: 'Decisions', exact: true }).click()
+    await page.getByRole('button', { name: 'Edit notes' }).click()
+    await page.getByLabel('Decisions and reasons').fill('Keep data on this device')
+    await page.getByRole('button', { name: 'Save notes' }).click()
+    await expect(page.getByRole('status')).toHaveText('Notes saved.')
+    await app.evaluate(({ dialog }, path) => {
+      dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [path] })
+      dialog.showMessageBox = async () => ({ response: 1, checkboxChecked: false })
+    }, exports)
+    await page.getByRole('button', { name: 'Export Markdown files' }).click()
+    await expect(page.getByRole('status')).toHaveText('Markdown files exported to a new folder.')
+    const [folder] = await readdir(exports)
+    expect((await readdir(join(exports, folder))).sort()).toEqual(['context.md', 'decisions.md', 'progress.md'])
+    expect(await readFile(join(exports, folder, 'context.md'), 'utf8')).toContain('Build a local editor')
+    const first = (await page.evaluate(() => window.flashback.listCheckpoints()))[0].id
+    await writeFile(join(project, 'sample.txt'), 'two')
+    await page.evaluate(() => window.flashback.createCheckpoint())
+    await page.getByRole('button', { name: 'Context', exact: true }).click()
+    await page.getByRole('button', { name: 'Edit notes' }).click()
+    await page.getByLabel('Project goal and notes').fill('Later goal')
+    await page.getByRole('button', { name: 'Save notes' }).click()
+    await expect(page.getByRole('status')).toHaveText('Notes saved.')
+    const restored = await page.evaluate(async checkpoint => {
+      const preview = await window.flashback.previewRestore({ kind: 'checkpoint', checkpoint })
+      return window.flashback.confirmRestore(preview.token)
+    }, first)
+    expect(restored.state).toBe('completed')
+    await page.reload()
+    await page.getByLabel('Saved projects').selectOption({ label: 'project' })
+    await page.getByRole('button', { name: 'Memory', exact: true }).click()
+    await expect(page.getByText('Build a local editor', { exact: false })).toBeVisible()
+    await expect(page.getByText('Later goal', { exact: false })).toHaveCount(0)
+    await app.close()
+    app = await electron.launch({ args: ['.'], env }); page = await app.firstWindow()
+    await page.getByLabel('Saved projects').selectOption({ label: 'project' })
+    await page.getByRole('button', { name: 'Memory', exact: true }).click()
+    await expect(page.getByText('Build a local editor', { exact: false })).toBeVisible()
+    await page.getByRole('button', { name: 'Decisions', exact: true }).click()
+    await expect(page.getByText('Keep data on this device', { exact: false })).toBeVisible()
+    expect(await readFile(join(project, 'sample.txt'), 'utf8')).toBe('one')
+  } finally { await app.close().catch(() => {}); await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }) }
+})

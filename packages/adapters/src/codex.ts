@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { isAbsolute, relative, resolve } from 'node:path'
 import { parseEvent, validCandidatePath, type HookEvent, type EventType } from './contracts'
+import { memoryExcerpt } from './memory-text'
 const events: Record<string, EventType> = { SessionStart: 'session.started', UserPromptSubmit: 'prompt.started', PreToolUse: 'action.before', PostToolUse: 'action.after', Stop: 'turn.ended', Interrupt: 'turn.interrupted', SessionEnd: 'session.ended' }
 
 // Only recognize a single literal PowerShell file operation. Never retain the
@@ -48,6 +49,7 @@ export function normalizeCodex(input: unknown, projectId: string, expectedSample
     version: 1, source: 'codex', type, projectId, sessionId: hook.session_id, cwd: hook.cwd,
     ...(!type.startsWith('session.') ? { turnId: hook.turn_id } : {}),
     ...(type === 'prompt.started' && typeof hook.prompt === 'string' ? { prompt: hook.prompt.length > 2000 ? hook.prompt.slice(0, 1999) + '…' : hook.prompt } : {}),
+    ...(type === 'turn.ended' && typeof hook.last_assistant_message === 'string' ? { summary: memoryExcerpt(hook.last_assistant_message, 600) } : {}),
     ...(type.startsWith('action.') ? { actionId: hook.tool_use_id } : {}),
     ...(type.startsWith('action.') && typeof hook.tool_name === 'string' ? { toolName: hook.tool_name } : {}),
     ...(type.startsWith('action.') && expectedSample ? { targetMatched } : {}),

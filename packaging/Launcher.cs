@@ -14,15 +14,15 @@ using Microsoft.Win32;
 [assembly: AssemblyVersion("0.9.0.0")]
 [assembly: AssemblyFileVersion("0.9.0.0")]
 #else
-[assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyFileVersion("1.0.0.0")]
+[assembly: AssemblyVersion("1.0.1.0")]
+[assembly: AssemblyFileVersion("1.0.1.0")]
 #endif
 
 public static class Launcher {
 #if UPGRADE_FIXTURE
     const string Version = "0.9.0";
 #else
-    const string Version = "1.0.0";
+    const string Version = "1.0.1";
 #endif
     const string Marker = "flashback-install-v1";
     static string Local { get { return Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData); } }

@@ -4,7 +4,7 @@ import { parseEvent, type HookEvent, type Receipt } from './contracts'
 
 type Session = { turn?: string; ended: boolean; source?: HookEvent['source']; actions: Map<string, boolean> }
 const rejected = (): Receipt => ({ status: 'rejected', durable: false, reason: 'Invalid event, scope or lifecycle' })
-export function createReceiver(options: { projectId: string; root: string; source?: 'codex' | 'claude'; attachSessionId?: string; onEvent: (event: HookEvent) => Promise<void | boolean> }) {
+export function createReceiver(options: { projectId: string; root: string; source?: 'codex' | 'claude'; attachSessionId?: string; onEvent: (event: HookEvent) => Promise<void | boolean>; getMemoryContext?: () => string | undefined }) {
   const sessions = new Map<string, Session>()
   const seen = new Map<string, { fingerprint: string; durable: boolean }>()
   let queue = Promise.resolve()
@@ -64,7 +64,8 @@ export function createReceiver(options: { projectId: string; root: string; sourc
       const durable = await options.onEvent(event) === true
       sessions.set(event.sessionId, state)
       seen.set(event.eventId, { fingerprint, durable })
-      return { status: 'received', durable }
+      const memoryContext = durable && event.type === 'prompt.started' ? options.getMemoryContext?.() : undefined
+      return { status: 'received', durable, ...(memoryContext ? { memoryContext } : {}) }
     } catch { return rejected() }
   }
   return {

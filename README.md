@@ -2,7 +2,7 @@
 
 Flashback is a Windows desktop app for reviewing and undoing AI coding changes while keeping independent later edits. It stores encrypted checkpoints locally and can replay protected actions in a local web app.
 
-**V1 is an initial Windows release.** Use a disposable project first and keep independent backups. Capture and rewind depend on the supported agent hooks and the files included in your checkpoints.
+**V1 is an initial Windows release.** Use a disposable project first and keep independent backups. Capture and rewind depend on the supported agent hooks and the files included in your checkpoints. The source checkout includes the 1.0.1 Project Memory feature described below.
 
 ## Download and install
 
@@ -65,8 +65,14 @@ The tested versions are Codex CLI 0.180.0-alpha.5 and Claude Code 2.1.104. A wai
 
 - Home lists recent prompts. Select **Undo this** on a complete turn, inspect the preview and confirm only if the proposed changes are correct.
 - If later edits conflict, review the choices and keep the current file or restore the earlier content only when safe. Run your project tests after a rewind.
-- **Advanced → History** shows checkpoints, branches, file contents and differences. Viewing history leaves project files unchanged. Restore and undo require confirmation.
+- **History** shows checkpoints, branches, file contents and differences. Viewing history leaves project files unchanged. Restore and undo require confirmation.
 - **Agent activity** shows recorded turns and capture gaps. Missing or overlapping history prevents unsafe turn and session rewind.
+
+## Project Memory
+
+Open **Memory** after choosing a project. Context, Progress and Decisions are linked Markdown views stored in the encrypted project vault. Edit Context and Decisions in the app. Progress updates from recorded checkpoints and available agent reports. Rewinding follows the selected history.
+
+Connected Codex and supported Claude Code chats can receive a short memory summary at the next prompt. Turn off sharing in Memory if you want notes to stay local. Other agents do not receive automatic hook context. Export Markdown creates readable, unencrypted copies in a new folder after confirmation. See [Project Memory](docs/project-memory.md) for privacy, Git observation and limitations.
 
 ## Keep This Working
 

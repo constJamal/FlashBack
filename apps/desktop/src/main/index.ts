@@ -17,7 +17,7 @@ import { estimateStorage } from '../../../../packages/core/src/capture/estimate'
 import { projectVault } from './vault-location'
 import { applicationPaths } from './profile'
 import { mkdirSync } from 'node:fs'
-import { realpath } from 'node:fs/promises'
+import { realpath, lstat, mkdir, writeFile } from 'node:fs/promises'
 import { isAbsolute, relative, sep } from 'node:path'
 import { AgentConnection, savedAgentSource } from './agent-connection'
 import { execFile } from 'node:child_process'
@@ -40,6 +40,9 @@ import { FileWatchConnection } from './file-watch-connection'
 import { checkRelease, readReleaseRepository, saveReleaseRepository } from './releases'
 import { uninstallMaintenance } from './uninstall'
 import { validRepository } from '../../../../packages/core/src/release/updates'
+import { windowsMemory } from './memory-service'
+import { observedCommits } from './git-observation'
+import { validMemoryNotes } from '../../../../packages/core/src/memory/project-memory'
 
 declare const __FLASHBACK_COMMIT__: string
 
@@ -123,12 +126,34 @@ if (singleInstance) app.whenReady().then(async () => {
       : agent.hasVerifiedTurn ? 'verified' as const : 'waiting' as const
     return { ...view, claudeAvailable: await claudeSupport, watching: fileWatch.active, version, protection }
   }
-  stopAgent = async () => { await fileWatch.stop().catch(() => {}); await agent.stop() }
+  stopAgent = async () => { memoryStopped = true; clearInterval(memoryTimer); await fileWatch.stop().catch(() => {}); await agent.stop() }
   let selected: { project: string; store: string } | undefined
   let restorePreview: { token: string; project: string; kind: 'restore' | 'undo' | 'redo'; selection?: RestoreSelection; preview: RestorePreview | UndoPreview } | undefined
   let selectivePreview: { token: string; project: string; plan: SelectivePlan; resolutions: Resolution[] } | undefined
   const vault = paths.vault
   const recovered = recoverVault(vault).then(() => true, () => false)
+  let memoryBusy = false, memoryStopped = false, memorySignature = ''
+  const refreshMemory = async () => {
+    const current = selected
+    if (!current || memoryBusy || memoryStopped || !await recovered) return
+    memoryBusy = true
+    try {
+      const stats = await Promise.all(['index/index.enc', 'agent-history.enc', 'restore.enc'].map(async file => {
+        try { const s = await lstat(join(current.store, file)); return s.mtimeMs + ':' + s.size }
+        catch (e) { if ((e as NodeJS.ErrnoException).code === 'ENOENT') return ''; throw e }
+      }))
+      const heads = await observedCommits(current.project), commit = heads[0] ?? null
+      if (memoryStopped || selected !== current) return
+      const signature = JSON.stringify([current.store, ...stats, commit])
+      if (signature !== memorySignature) {
+        await windowsMemory(current.store, commit, undefined, undefined, heads)
+        memorySignature = signature
+      }
+    } catch { /* Opening Memory reports errors without interrupting capture. */ }
+    finally { memoryBusy = false }
+  }
+  const memoryTimer = setInterval(() => { void refreshMemory() }, 15000)
+  memoryTimer.unref()
   session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback) => callback(false))
   session.defaultSession.setPermissionCheckHandler(() => false)
   const activateProject = async (project: { path: string; name: string }) => {
@@ -139,6 +164,8 @@ if (singleInstance) app.whenReady().then(async () => {
     await fileWatch.stop()
     await agent.stop()
     selected = next; restorePreview = undefined
+    memorySignature = ''
+    void refreshMemory()
     try {
       const source = await savedAgentSource(next.store)
       agent = createAgent(source ?? 'codex')
@@ -170,6 +197,46 @@ if (singleInstance) app.whenReady().then(async () => {
       const current = await projectVault(selected.project, vault)
       return await loadTimeline(join(here, 'history-worker.js'), current.store, current.store.split(/[\\/]/).at(-1)!)
     } catch { throw new Error('Could not read project history.') }
+  })
+  ipcMain.handle('flashback:memory', async (event, ...args) => {
+    authorize(event, args)
+    if (!selected || !await recovered) throw new Error('Choose a project first.')
+    try { return await windowsMemory(selected.store) }
+    catch { throw new Error('Memory could not be opened. Check vault access and recovery status.') }
+  })
+  ipcMain.handle('flashback:memory-edit', async (event, ...args) => {
+    authorize(event, args, 1)
+    const input = args[0] as { checkpoint?: unknown; notes?: unknown }
+    if (!selected || !await recovered || !input || Object.keys(input).sort().join(',') !== 'checkpoint,notes' ||
+      input.checkpoint !== null && !validCheckpointId(input.checkpoint) || !validMemoryNotes(input.notes)) throw new Error('Request denied')
+    try { return await windowsMemory(selected.store, undefined, { checkpoint: input.checkpoint as string | null, notes: input.notes }) }
+    catch { throw new Error('Memory changed or could not be saved. Reload and try again.') }
+  })
+  ipcMain.handle('flashback:memory-share', async (event, ...args) => {
+    authorize(event, args, 1)
+    if (!selected || !await recovered || typeof args[0] !== 'boolean') throw new Error('Request denied')
+    try { return await windowsMemory(selected.store, undefined, undefined, args[0]) }
+    catch { throw new Error('Could not update memory sharing.') }
+  })
+  ipcMain.handle('flashback:memory-export', async (event, ...args) => {
+    const window = authorize(event, args)
+    const current = selected
+    if (!current || !await recovered) throw new Error('Choose a project first.')
+    const choice = await dialog.showOpenDialog(window, { title: 'Choose a folder for a new Markdown export', properties: ['openDirectory'] })
+    if (choice.canceled || !choice.filePaths[0]) return false
+    const folder = await realpath(choice.filePaths[0])
+    const inside = (parent: string, child: string) => { const r = relative(parent.toLowerCase(), child.toLowerCase()); return !r || (!isAbsolute(r) && r !== '..' && !r.startsWith('..' + sep)) }
+    if (inside(current.project, folder) || inside(vault, folder)) throw new Error('Choose a folder outside the project and vault.')
+    const confirm = await dialog.showMessageBox(window, { type: 'warning', message: 'Export readable Markdown files?',
+      detail: 'These files will be unencrypted and may contain your project notes and file names.', buttons: ['Cancel', 'Export'], defaultId: 0, cancelId: 0 })
+    if (confirm.response !== 1 || selected !== current) return false
+    try {
+      const memory = await windowsMemory(current.store)
+      const destination = join(folder, 'Flashback-memory-' + randomUUID())
+      await mkdir(destination, { mode: 0o700 })
+      for (const [name, content] of Object.entries(memory.documents)) await writeFile(join(destination, name), content, { flag: 'wx', mode: 0o600 })
+      return true
+    } catch { throw new Error('Export could not finish. Check the destination folder for a partial export.') }
   })
   ipcMain.handle('flashback:historical-tree', async (event, ...args) => {
     authorize(event, args, 1)
@@ -264,7 +331,9 @@ if (singleInstance) app.whenReady().then(async () => {
     try {
       if (!await recovered) throw new Error('Recovery failed')
       const checked = await projectVault(selected.project, vault)
-      return await createWindowsCheckpoint(checked.project, checked.store)
+      const result = await createWindowsCheckpoint(checked.project, checked.store)
+      void refreshMemory()
+      return result
     } catch {
       throw new Error('Could not save the checkpoint. Check folder access and available disk space, then try again.')
     }
@@ -531,8 +600,11 @@ if (singleInstance) app.whenReady().then(async () => {
       if (point === 'afterCompleted' && !window.isDestroyed()) window.webContents.send('flashback:restore-progress', { completed: ++completed, total: count })
     }
     try {
-      if (saved.kind === 'restore') return await windowsConfirmRestore(current.project, current.store, saved.selection!, saved.preview as RestorePreview, boundary)
-      return await windowsConfirmUndo(current.project, current.store, saved.preview as UndoPreview, boundary)
+      const result = saved.kind === 'restore'
+        ? await windowsConfirmRestore(current.project, current.store, saved.selection!, saved.preview as RestorePreview, boundary)
+        : await windowsConfirmUndo(current.project, current.store, saved.preview as UndoPreview, boundary)
+      if (result.state === 'completed') await windowsMemory(current.store).catch(() => {})
+      return result
     } catch { throw new Error('Restore could not start. Files may have changed. Create a new preview.') }
   }
   ipcMain.handle('flashback:confirm-restore', (event, ...args) => confirmRestore(authorize(event, args, 1), args[0]))

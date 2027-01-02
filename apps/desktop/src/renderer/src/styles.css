@@ -182,3 +182,15 @@ html,body { font-size:14px; }
   .rail { width:145px; }
   .home-page { padding:16px; }
 }
+.memory-page { flex:1; overflow:auto; padding:clamp(20px, 3vw, 40px); max-width:900px; }
+.memory-page > p, .memory-page small { color:var(--muted); }
+.memory-files, .memory-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:14px 0; }
+.memory-files button { border:1px solid var(--line); background:var(--surface); color:var(--text); border-radius:8px; padding:8px 12px; }
+.memory-files button.selected { background:var(--selected); border-color:var(--accent); }
+.memory-filename { font-size:12px; margin-bottom:5px; }
+.memory-document, .memory-page textarea { width:100%; border:1px solid var(--line); border-radius:10px; padding:16px; background:var(--surface); color:var(--text); white-space:pre-wrap; overflow-wrap:anywhere; font:13px/1.6 Consolas, monospace; }
+.memory-page textarea { display:block; min-height:220px; margin-top:8px; resize:vertical; }
+.memory-page > .quiet-button, .memory-actions .quiet-button { border:1px solid var(--line); border-radius:8px; padding:8px 12px; }
+.memory-share { display:flex; gap:8px; align-items:center; margin-top:16px; }
+.memory-share input { accent-color:var(--accent); }
+.memory-privacy { font-size:12px; }

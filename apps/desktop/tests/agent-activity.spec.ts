@@ -45,9 +45,14 @@ for (const mode of ['patch', 'shell'] as const) test(`connects a disposable proj
     })
     const send = async (name: string, extra = {}) => {
       const result = await forward(JSON.stringify({ hook_event_name: name, session_id: 'session', turn_id: 'turn', cwd: project, ...extra }))
-      expect(result).not.toContain('unavailable')
+      const output = result.trim() ? JSON.parse(result) : {}
+      expect(output.systemMessage).toBeUndefined()
+      return result
     }
-    await send('SessionStart'); await send('UserPromptSubmit', { prompt: 'Change the sample' })
+    await send('SessionStart')
+    const memoryReply = JSON.parse(await send('UserPromptSubmit', { prompt: 'Change the sample' }))
+    expect(memoryReply.hookSpecificOutput).toMatchObject({ hookEventName: 'UserPromptSubmit',
+      additionalContext: expect.stringContaining('Flashback project memory') })
     await expect(page.getByText('Codex · active')).toBeVisible({ timeout: 20000 })
     if (mode === 'shell') {
       const read = { tool_name: 'Bash', tool_use_id: 'read', tool_input: { command: 'Get-Content -LiteralPath a.txt' } }

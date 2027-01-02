@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ArrowUpRight, Check, Circle, Folder, History, House, Moon, Plus, SlidersHorizontal, Sun, Undo2 } from 'lucide-react'
+import { ArrowUpRight, BookOpen, Check, Circle, Folder, History, House, Moon, Plus, SlidersHorizontal, Sun, Undo2 } from 'lucide-react'
 import type { AgentView, CheckpointSummary, CleanupPreview, DiagnosticsReport, Project, RestoreChoice, RestoreOutcome, RestoreState, RestoreView, RestoreProgress } from '../../shared/contracts'
 import { AgentActivity } from './AgentActivity'
 import { StoragePolicySettings } from './StoragePolicySettings'
@@ -8,6 +8,7 @@ import { HistoryTimeline } from './HistoryTimeline'
 import { HistoricalFiles } from './HistoricalFiles'
 import { ProtectionPanel } from './ProtectionPanel'
 import { Home } from './Home'
+import { ProjectMemory } from './ProjectMemory'
 import { WelcomeTutorial, rememberTutorial, tutorialSeen } from './WelcomeTutorial'
 import { ReleasePanel, type UpdateState } from './ReleasePanel'
 import type { SavedProject } from '../../../../../packages/core/src/history/projects'
@@ -31,7 +32,7 @@ export default function App() {
     document.documentElement.dataset.theme = theme
     try { localStorage.setItem('flashback.theme', theme) } catch { /* Preferences are optional. */ }
   }, [theme])
-  const [view, setView] = useState<'home' | 'history' | 'activity' | 'diagnostics' | 'protection'>('home')
+  const [view, setView] = useState<'home' | 'history' | 'memory' | 'activity' | 'diagnostics' | 'protection'>('home')
   const [advancedOpen, setAdvancedOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [estimateReady, setEstimateReady] = useState(false)
@@ -180,6 +181,7 @@ export default function App() {
       <nav aria-label="Workspace">
         <button className={view === 'home' ? 'nav-item active' : 'nav-item'} onClick={() => { setView('home'); setAdvancedOpen(false) }}><House size={16} />Home</button>
         <button className={view === 'history' ? 'nav-item active' : 'nav-item'} onClick={() => { setView('history'); setAdvancedOpen(false) }}><History size={16} />History</button>
+        <button className={view === 'memory' ? 'nav-item active' : 'nav-item'} onClick={() => { setView('memory'); setAdvancedOpen(false) }}><BookOpen size={16} />Memory</button>
         <details open={advancedOpen} onToggle={e => setAdvancedOpen(e.currentTarget.open)}><summary>Advanced</summary>
           <button className={view === 'activity' ? 'nav-item active' : 'nav-item'} onClick={() => setView('activity')}><Circle size={14} />Agent activity</button>
           <button className={view === 'diagnostics' ? 'nav-item active' : 'nav-item'} onClick={() => setView('diagnostics')}><SlidersHorizontal size={16} />Diagnostics</button>
@@ -189,7 +191,7 @@ export default function App() {
       <div className="rail-bottom"><span>Desktop preview</span><button className="icon-button" aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`} title="Change appearance" onClick={toggleTheme}>{theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}</button></div>
     </aside>
     <main>
-      <header className="topbar"><h1>{view === 'home' ? 'Home' : view === 'history' ? 'History' : view === 'activity' ? 'Agent activity' : view === 'protection' ? 'Keep this working' : 'Diagnostics'}</h1><div className="protection"><Circle size={6} fill="currentColor" />{agent.state === 'active' ? (agent.source === 'claude' ? 'Claude Code' : 'Codex') + ' capture active' : agent.state === 'waiting' ? 'Waiting for agent hook' : agent.state === 'incomplete' ? 'Capture incomplete' : 'Protection inactive'}</div><button className="quiet-button" onClick={() => setTutorial(true)}>Tutorial</button><button className="quiet-button" onClick={() => setAbout(!about)} aria-expanded={about}>About</button></header>
+      <header className="topbar"><h1>{view === 'home' ? 'Home' : view === 'history' ? 'History' : view === 'memory' ? 'Memory' : view === 'activity' ? 'Agent activity' : view === 'protection' ? 'Keep this working' : 'Diagnostics'}</h1><div className="protection"><Circle size={6} fill="currentColor" />{agent.state === 'active' ? (agent.source === 'claude' ? 'Claude Code' : 'Codex') + ' capture active' : agent.state === 'waiting' ? 'Waiting for agent hook' : agent.state === 'incomplete' ? 'Capture incomplete' : 'Protection inactive'}</div><button className="quiet-button" onClick={() => setTutorial(true)}>Tutorial</button><button className="quiet-button" onClick={() => setAbout(!about)} aria-expanded={about}>About</button></header>
       {about && <section className="activity-card" aria-label="About Flashback"><h2>About Flashback</h2><p>Version {build?.version ?? 'unavailable'}</p><p>Commit <code>{build?.commit ?? 'unavailable'}</code></p></section>}
       {tutorial && <WelcomeTutorial close={() => { rememberTutorial(); setTutorial(false) }} />}
       {updates?.state === 'available' && <p role="status">Flashback {updates.latest} is available. <button className="quiet-button" onClick={() => setView('diagnostics')}>Review release</button></p>}
@@ -208,6 +210,7 @@ export default function App() {
       {view === 'home' ? <Home project={project} agent={agent} busy={busy || restoreState.pending} choose={() => void selectProject()} manage={() => setView('protection')}
         revision={checkpoints.map(c => c.id).join(',')} inspect={id => { if (!busy && !restoreState.pending) void inspectCheckpoint(id) }} openHistory={() => { setView('history'); setAdvancedOpen(false) }}
         onResult={result => { setOutcome(result); setView('history'); setAdvancedOpen(true); void refreshRestore() }} /> :
+      view === 'memory' ? project ? <ProjectMemory key={project.path} /> : <section className="memory-page"><h2>Project memory</h2><p>Choose a project folder to see its memory.</p><button className="primary-button" onClick={() => void selectProject()}>Choose project folder</button></section> :
       view === 'protection' ? <ProtectionPanel project={project?.path} /> : view === 'activity' ? <AgentActivity agent={agent} busy={busy || !project || restoreState.pending} time={restoreTime} setTime={setRestoreTime} inspect={inspectCheckpoint} preview={openRestore}
         onSelectiveResult={result => { setOutcome(result); setView('history'); void refreshRestore(); void window.flashback.listCheckpoints().then(setCheckpoints).catch(() => {}) }} /> : view === 'history' ? <div className="history-workspace">
         <section className="history-list" aria-label="History timeline">

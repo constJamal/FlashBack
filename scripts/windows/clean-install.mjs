@@ -166,14 +166,14 @@ let app
 try {
   await installWith(setup)
   record('Current installer on clean Windows Server')
-  app = await launch(installed, '1.0.0')
+  app = await launch(installed, '1.0.1')
   await app.page.getByRole('heading', { name: 'Welcome to Flashback' }).waitFor()
   await app.page.getByRole('button', { name: 'Skip tutorial' }).click()
   await app.page.getByLabel('Saved projects').selectOption({ label: 'project' })
   await app.page.getByTestId('project-path').waitFor()
   const first = await save(app.page)
   await app.close(); app = null
-  app = await launch(installed, '1.0.0')
+  app = await launch(installed, '1.0.1')
   await reopen(app.page, first)
   await app.close(); app = null
   record('Installed launch, tutorial, checkpoint and restart')
@@ -182,7 +182,7 @@ try {
     '- UNVERIFIED history deletion question: interactive desktop unavailable.\n')
   await uninstall(true)
   record('Uninstall keeping history')
-  app = await launch(portable, '1.0.0')
+  app = await launch(portable, '1.0.1')
   await reopen(app.page, first)
   await app.close(); app = null
   record('Portable launch with Node absent from PATH')
@@ -194,7 +194,7 @@ try {
   const older = await save(app.page)
   await app.close(); app = null
   await installWith(setup)
-  app = await launch(installed, '1.0.0')
+  app = await launch(installed, '1.0.1')
   await reopen(app.page, older)
   await app.close(); app = null
   assert.equal(await readFile(join(project, 'sample.txt'), 'utf8'), 'Synthetic upgrade fixture content')

@@ -2,6 +2,10 @@ import { contextBridge, ipcRenderer } from 'electron'
 import type { FlashbackApi, RestoreChoice, RestoreProgress } from '../shared/contracts'
 
 const api: FlashbackApi = Object.freeze({
+  projectMemory: () => ipcRenderer.invoke('flashback:memory'),
+  shareProjectMemory: (share: boolean) => ipcRenderer.invoke('flashback:memory-share', share),
+  editProjectMemory: (input: Parameters<FlashbackApi['editProjectMemory']>[0]) => ipcRenderer.invoke('flashback:memory-edit', input),
+  exportProjectMemory: () => ipcRenderer.invoke('flashback:memory-export'),
   buildInfo: () => ipcRenderer.invoke('flashback:build-info'),
   checkUpdates: () => ipcRenderer.invoke('flashback:check-updates'),
   setReleaseRepository: (repo: string) => ipcRenderer.invoke('flashback:release-repository', repo),

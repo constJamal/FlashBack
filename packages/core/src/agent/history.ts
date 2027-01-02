@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { parseEvent, type HookEvent } from '../../../adapters/src/contracts'
 
 type Action = { id: string; tool?: string; before: string | null; after: string | null; startedAt: string; endedAt?: string; failed?: boolean }
-export type AgentTurn = { id: string; startedAt: string; endedAt?: string; prompt?: string; before: string | null; after: string | null; status: 'active' | 'complete' | 'incomplete'; reasons: string[]; actions: Action[] }
+export type AgentTurn = { id: string; startedAt: string; endedAt?: string; prompt?: string; summary?: string; before: string | null; after: string | null; status: 'active' | 'complete' | 'incomplete'; reasons: string[]; actions: Action[] }
 type Session = { id: string; startedAt: string; endedAt?: string; turns: AgentTurn[] }
 export type AgentHistory = { version: 1; sessions: Session[]; seen: Array<{ id: string; fingerprint: string; durable?: boolean }>; unknown?: Array<{ checkpoint: string; at: string; files: string[] }> }
 export type CaptureEvidence = { checkpoint: string | null; verified: boolean }
@@ -18,6 +18,7 @@ function validate(h: AgentHistory) {
     h.seen.some(e => !validId(e.id) || !/^[a-f0-9]{64}$/.test(e.fingerprint) || e.durable !== undefined && typeof e.durable !== 'boolean') ||
     h.sessions.some(s => !validId(s.id) || !Array.isArray(s.turns) || s.turns.some(t =>
       !validId(t.id) || (t.prompt !== undefined && (typeof t.prompt !== 'string' || t.prompt.length > 2000)) ||
+      (t.summary !== undefined && (typeof t.summary !== 'string' || t.summary.length > 600)) ||
       !['active','complete','incomplete'].includes(t.status) || !checkpointId(t.before) || !checkpointId(t.after) ||
       !Array.isArray(t.reasons) || !Array.isArray(t.actions) || t.actions.some(a => !validId(a.id) || !checkpointId(a.before) || !checkpointId(a.after)))))
     throw new Error('Invalid agent history')
@@ -95,6 +96,7 @@ export function applyAgentEvent(history: AgentHistory, raw: HookEvent, evidence:
       if (!evidence.verified || !evidence.checkpoint) incomplete(turn, 'After state was not verified')
     } else if (event.type === 'turn.ended' || event.type === 'turn.interrupted') {
       turn.after = evidence.verified ? evidence.checkpoint : null; turn.endedAt = now
+      if (event.type === 'turn.ended' && event.summary) turn.summary = event.summary
       if (event.type === 'turn.interrupted') incomplete(turn, 'Turn interrupted')
       if (!turn.after || turn.actions.some(a => !a.endedAt || !a.before || !a.after)) incomplete(turn, 'Missing verified capture')
       if (!turn.reasons.length) turn.status = 'complete'
